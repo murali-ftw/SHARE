@@ -79,8 +79,11 @@ def test_locked_until_every_condition_holds(repo):
 
 
 def test_this_repository_is_locked():
-    with pytest.raises(lock.TestSplitLocked):
-        lock.check_unlocked()
+    """Stage A's lock was written in commit da09ef4. From then on this repository must hold a valid lock:
+    prereg/LOCK exists, its first token is sha256(prereg/addendum.md), and the addendum is committed
+    unchanged. This test fails if the lock file is missing or its hash does not match. (Before da09ef4 it
+    asserted the opposite, that the test split was blocked; it began failing when the lock was written.)"""
+    lock.check_unlocked()
 
 
 def test_project_helpers_refuse_test_split():
