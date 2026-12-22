@@ -72,3 +72,38 @@ def test_shuffled_mini_graph_has_no_future_rows(run_seed):
             assert (g2.node_time[k][v] <= t).all()
         for et, v in sub.edge_eid.items():
             assert (g2.edge_time[et][v] <= t).all()
+
+
+def test_cohort_permute_equals_ported_cohort_option():
+    from spatial.controls import cohort_permute
+    l2 = load_tshare_l2()
+    r = np.random.default_rng(3)
+    rels = [r.integers(0, 15, 300), r.integers(0, 6, 300)]
+    coh = r.integers(0, 12, 300)
+    a, _ = l2.permute_relations(rels, 11, cohort=coh)
+    b, _ = cohort_permute(rels, [coh, coh], 11)
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+
+
+def visible_counts(g, et, dst, t):
+    from spatial.sampling import TemporalNeighborSampler
+    return TemporalNeighborSampler(g, [1])._eligible_count(et, dst, t)
+
+
+def check_cohort(g, g2, n_probe=3000, seed=0):
+    """Per (edge timestamp, parent) counts identical, so every parent sees the same number of
+    incoming f2p edges at every seed time t."""
+    rng = np.random.default_rng(seed)
+    for et in forward_types(g):
+        k = lambda d: np.sort((g.edge_time[et] - g.t0) * (g.num_nodes[et[2]] + 1) + d[et])
+        assert np.array_equal(k(g.edge_dst), k(g2.edge_dst)), et
+        dst = rng.integers(0, g.num_nodes[et[2]], n_probe)
+        t = rng.integers(g.t0, int(g.edge_time[et].max()) + 1, n_probe)
+        assert np.array_equal(visible_counts(g, et, dst, t), visible_counts(g2, et, dst, t)), et
+
+
+def test_toy_cohort_shuffle_preserves_visible_degrees():
+    _, g, _ = toy_setup()
+    g2, stats = shuffle_graph(g, run_seed=0, cohort=True, min_pct_changed=0.0)  # toy dates are mostly unique
+    check_shuffle(g, g2, stats, min_pct=0.0)
+    check_cohort(g, g2)

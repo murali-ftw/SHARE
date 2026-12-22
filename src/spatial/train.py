@@ -49,10 +49,17 @@ SETTINGS = dict(
     hidden=64, n_layers=2, n_bases=10,
     lr=1e-3, weight_decay=1e-4, clip=1.0, patience=4, max_epochs=50,
     batch_size=512,  # chosen in Phase 6 (see reports/feasibility.md); frozen in the addendum
-    fanouts=list(PLACEHOLDER_FANOUT),  # placeholder [10, 10]; frozen in the addendum
+    fanouts=list(PLACEHOLDER_FANOUT),  # fanout 10 per layer (frozen); one hop per layer, see depth_settings
     eval_batch_size=1024, torch_threads=8,
 )
 REPO = Path(__file__).resolve().parents[2]
+MEMORY_STOP_GB = 20.0  # stop rule 7 of the study prompt
+FANOUT_PER_LAYER = 10  # frozen (user decision 2026-12-22)
+
+
+def depth_settings(depth: int) -> dict:
+    """Model depth = number of hops sampled: `depth` layers, fanout 10 at every hop."""
+    return dict(n_layers=depth, fanouts=[FANOUT_PER_LAYER] * depth)
 
 
 class PeakRSS:
@@ -159,6 +166,8 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             order = rng.permutation(len(ids_tr))
             tot, nb = 0.0, 0
             for s in range(0, len(order), S["batch_size"]):
+                if mem.gb > MEMORY_STOP_GB:
+                    raise MemoryError(f"stop rule: peak RSS {mem.gb:.2f} GB > {MEMORY_STOP_GB} GB")
                 idx = order[s:s + S["batch_size"]]
                 batch = collate(sampler.sample(task.entity_table, ids_tr[idx], t_tr[idx], rng), feats, graph)
                 opt.zero_grad()
@@ -222,9 +231,11 @@ def main(argv=None):
     ap.add_argument("--mode", default="real", choices=list(controls.MODES))
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--max-epochs", type=int, default=None)
+    ap.add_argument("--depth", type=int, default=None, help="layers = hops; fanout 10 per hop")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     rec = fit(a.task, a.model, a.mode, a.seed, max_epochs=a.max_epochs,
+              settings=depth_settings(a.depth) if a.depth else None,
               log=lambda s: print(s, file=sys.stderr, flush=True))
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(rec, indent=1, default=float))

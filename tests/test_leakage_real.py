@@ -19,8 +19,10 @@ def ctx():
     assert all(not t.remove_columns for t in tasks.values())
     db = tasks[STAGE_A_TASKS[0]].get_db()
     g = build_graph(db)
-    g_shuf, stats = shuffle_graph(g, run_seed=0)
-    return {"real": g, "shuffled": g_shuf}, tasks, stats
+    g_glob, stats_glob = shuffle_graph(g, run_seed=0)
+    g_coh, stats_coh = shuffle_graph(g, run_seed=0, cohort=True)
+    return ({"real": g, "shuffled_global": g_glob, "shuffled_cohort": g_coh}, tasks,
+            {"shuffled_global": stats_glob, "shuffled_cohort": stats_coh})
 
 
 def check_subgraph(g, sub):
@@ -40,7 +42,7 @@ def check_subgraph(g, sub):
 
 
 @pytest.mark.parametrize("task_name", STAGE_A_TASKS)
-@pytest.mark.parametrize("graph_kind", ["real", "shuffled"])
+@pytest.mark.parametrize("graph_kind", ["real", "shuffled_global", "shuffled_cohort"])
 def test_real_val_seeds_no_future(ctx, task_name, graph_kind):
     graphs, tasks, _ = ctx
     g = graphs[graph_kind]
@@ -55,11 +57,15 @@ def test_real_val_seeds_no_future(ctx, task_name, graph_kind):
     assert n_edges > 0
 
 
-def test_real_shuffle_preserves_degrees_counts_and_changes_half(ctx):
-    from test_controls import check_shuffle
-    graphs, _, stats = ctx
-    check_shuffle(graphs["real"], graphs["shuffled"], stats)
-    print()
+@pytest.mark.parametrize("kind", ["shuffled_global", "shuffled_cohort"])
+def test_real_shuffle_preserves_degrees_counts_and_changes_half(ctx, kind):
+    from test_controls import check_cohort, check_shuffle
+    graphs, _, all_stats = ctx
+    stats = all_stats[kind]
+    check_shuffle(graphs["real"], graphs[kind], stats)
+    if kind == "shuffled_cohort":
+        check_cohort(graphs["real"], graphs[kind])
+    print(f"\n[{kind}]")
     for s_ in stats:
         print(f"shuffle {s_['relation']}: edges {s_['n_edges']:,}, endpoints changed {s_['pct_endpoint_changed']:.2f}%, "
               f"degrees identical {s_['degree_distribution_identical']}, expected unchanged if random {s_['expected_pct_unchanged_if_random']:.2f}%")
