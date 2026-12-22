@@ -46,22 +46,20 @@ print(json.dumps(dict(val=rec["val_metric"], test=rec["test_metric"], it=rec["be
     assert out["test"] == out["val"] and out["same"] and out["n_val"] == out["n_test"] == 960
 
 
-def test_graph_fit_path(tmp_path):
-    code = f"""
-from spatial.train import fit, depth_settings
-import numpy as np
-rec = fit("study-outcome", "sage", "real", 0, max_epochs=1, settings=depth_settings(3), with_test=True,
-          log=lambda s: None, pred_path={str(tmp_path / "g.npz")!r})
-z = np.load(rec["predictions_file"])
-assert "lightgbm" not in sys.modules
-print(json.dumps(dict(val=rec["val_metric"], test=rec["test_metric"], sha=rec["addendum_sha256"],
-                      n_val=len(z["val_pred"]), n_test=len(z["test_pred"]),
-                      rng_differs=bool(not np.allclose(z["val_pred"], z["test_pred"])))))
-"""
-    out = run(code, tmp_path)
-    assert out["sha"] == "validation-stand-in" and out["n_val"] == out["n_test"] == 960
-    # Same rows, but test-time subgraphs use rng 20_000 + seed, validation uses 10_000 + seed.
-    assert out["rng_differs"] and 0.5 < out["test"] < 1 and 0.5 < out["val"] < 1
+def test_graph_fit_refuses_test_evaluation():
+    """Since 2026-12-23 train.fit refuses with_test=True, until the sweep runner's prereg/LOCK_sweep check
+    exists, even though Stage A's prereg/LOCK is in place. It refuses before any data is loaded. (Before,
+    this test exercised the Stage A graph test path with the lock patched to return the validation table;
+    that path ran in Stage A and is recorded in the Stage A records.)"""
+    import pytest
+    sys.path.insert(0, str(REPO / "src"))
+    from spatial import train
+    for task in ("study-outcome", "study-adverse"):
+        with pytest.raises(train.TestEvaluationDisabled):
+            train.fit(task, "share", "real", 0, max_epochs=1, settings=train.depth_settings(3), with_test=True,
+                      log=lambda s: None)
+    import inspect
+    assert inspect.signature(train.fit).parameters["with_test"].default is False
 
 
 def test_test_helpers_refuse_without_lock():

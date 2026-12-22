@@ -62,6 +62,10 @@ def depth_settings(depth: int) -> dict:
     return dict(n_layers=depth, fanouts=[FANOUT_PER_LAYER] * depth)
 
 
+class TestEvaluationDisabled(PermissionError):
+    """with_test=True is refused: no code path computes a test metric before the LOCK_sweep check exists."""
+
+
 def layer_n_bases(kind: str, S: dict):
     """n_bases passed to the ported layer. full_relation_weights=True (SHARE only; sweep addendum) passes
     n_bases=None, which makes the ported SHARELayer hold one free [64, 64] matrix per directed edge type
@@ -132,6 +136,10 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
         settings: dict | None = None, with_test: bool = False, log=print, pred_path=None) -> dict:
     """pred_path: if given, write per-entity predictions (validation at the best epoch, and test
     when with_test) to this .npz, for the entity bootstrap of the addendum."""
+    if with_test:
+        raise TestEvaluationDisabled(
+            "test evaluation is disabled in spatial.train.fit until the sweep runner's prereg/LOCK_sweep check "
+            "exists (owner decision, 2026-12-23). Stage A's prereg/LOCK does not open it.")
     S = dict(SETTINGS, **(settings or {}))
     if max_epochs is not None:
         S["max_epochs"] = max_epochs
