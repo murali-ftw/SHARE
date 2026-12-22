@@ -38,8 +38,8 @@ import psutil
 import torch
 
 from . import controls, lock
-from .data import (METRIC_DIRECTION, STAGE_A_TASKS, TIMING_ONLY_TASKS, evaluate_split, load_dataset,
-                   labels, load_task, official_metric, seed_arrays)
+from .data import (METRIC_DIRECTION, STAGE_A_TASKS, TIMING_ONLY_TASKS, evaluate_split, evaluate_test_split,
+                   load_dataset, labels, load_task, official_metric, seed_arrays, test_seed_arrays)
 from .features import build_features
 from .graph import build_graph
 from .models import build, n_params
@@ -116,7 +116,9 @@ def predict(model, sampler, feats, graph, seed_type, ids, t, use_edges, rng, bs)
 
 
 def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None = None,
-        settings: dict | None = None, with_test: bool = False, log=print) -> dict:
+        settings: dict | None = None, with_test: bool = False, log=print, pred_path=None) -> dict:
+    """pred_path: if given, write per-entity predictions (validation at the best epoch, and test
+    when with_test) to this .npz, for the entity bootstrap of the addendum."""
     S = dict(SETTINGS, **(settings or {}))
     if max_epochs is not None:
         S["max_epochs"] = max_epochs
@@ -191,6 +193,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             log(json.dumps({k: v for k, v in e.items() if not (timing_only and k in ("val", "train_loss"))}))
             if best is None or better(val, best):
                 best, best_epoch, bad = val, ep, 0
+                best_val_pred = p
                 best_state = copy.deepcopy(model.state_dict())
             else:
                 bad += 1
@@ -205,23 +208,21 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
         if with_test:
             model.load_state_dict(best_state)
             lock.check_unlocked()
-            ids_te, t_te, _ = _test_seeds(graph, task)
-            p = predict(model, sampler, feats, graph, task.entity_table, ids_te, t_te, use_edges,
-                        np.random.default_rng(20_000 + seed), S["eval_batch_size"])
+            ids_te, t_te, _ = test_seed_arrays(graph, task)
+            p_te = predict(model, sampler, feats, graph, task.entity_table, ids_te, t_te, use_edges,
+                           np.random.default_rng(20_000 + seed), S["eval_batch_size"])
             if binary:
-                p = 1 / (1 + np.exp(-p))
-            rec["test_metric"] = lock.evaluate_test(task, p)[metric]
+                p_te = 1 / (1 + np.exp(-p_te))
+            rec["test_metric"] = evaluate_test_split(task, p_te)[metric]
             rec["addendum_sha256"] = lock.check_unlocked()
+        if pred_path is not None and not timing_only:
+            arrs = dict(val_ids=ids_va, val_t=t_va, val_pred=best_val_pred)
+            if with_test:
+                arrs.update(test_ids=ids_te, test_t=t_te, test_pred=p_te)
+            np.savez(pred_path, **arrs)
+            rec["predictions_file"] = str(pred_path)
     rec["peak_rss_gb"] = round(mem.gb, 3)
     return rec
-
-
-def _test_seeds(graph, task):
-    from .graph import to_seconds
-    df = lock.test_table(task).df
-    ids = graph.node_index[task.entity_table].get_indexer(df[task.entity_col].to_numpy())
-    assert (ids >= 0).all()
-    return ids.astype(np.int64), to_seconds(df[task.time_col]), df
 
 
 def main(argv=None):

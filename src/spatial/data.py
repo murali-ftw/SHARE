@@ -130,3 +130,33 @@ def evaluate_split(task, pred, split: str) -> dict:
         table = copy.copy(table)
         table.df = table.df.assign(**{task.target_col: labels(task, table.df)})
     return task.evaluate(pred, target_table=table)
+
+
+def test_seed_arrays(graph, task):
+    """Node ids and times of the TEST seeds. Goes through spatial.lock, which raises
+    TestSplitLocked unless prereg/addendum.md is committed and its sha256 is in prereg/LOCK."""
+    import numpy as np
+
+    from . import lock
+    from .graph import to_seconds
+
+    df = lock.test_table(task).df
+    ids = graph.node_index[task.entity_table].get_indexer(df[task.entity_col].to_numpy())
+    if (ids < 0).any():
+        raise ValueError(f"{(ids < 0).sum()} test seeds not found in {task.entity_table}")
+    return ids.astype(np.int64), to_seconds(df[task.time_col]), df
+
+
+def evaluate_test_split(task, pred) -> dict:
+    """Official metric on the TEST split, through spatial.lock. Object-dtype binary labels are
+    mapped as in evaluate_split."""
+    import copy
+
+    from . import lock
+
+    table = lock.test_table(task)
+    if table.df[task.target_col].dtype == object:
+        table = copy.copy(table)
+        table.df = table.df.assign(**{task.target_col: labels(task, table.df)})
+    ev = getattr(task, "_unguarded_evaluate", task.evaluate)
+    return ev(pred, target_table=table)

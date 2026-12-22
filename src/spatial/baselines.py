@@ -86,14 +86,14 @@ def design_matrix(graph, feats, table, ids, t, with_aggregates: bool, agg: Neigh
     return X
 
 
-def fit_lightgbm(task_type: str, X_tr, y_tr, X_va, y_va):
+def fit_lightgbm(task_type: str, X_tr, y_tr, X_va, y_va, seed: int = 0):
     from . import assert_not_loaded
 
     assert_not_loaded("torch", "fit_lightgbm")
     import lightgbm as lgb
 
     obj, metric = OBJECTIVE[task_type]
-    params = dict(LGB_PARAMS, objective=obj, metric=metric)
+    params = dict(LGB_PARAMS, objective=obj, metric=metric, seed=seed)
     dtr = lgb.Dataset(X_tr, y_tr, free_raw_data=False)
     dva = lgb.Dataset(X_va, y_va, reference=dtr, free_raw_data=False)
     booster = lgb.train(params, dtr, num_boost_round=NUM_BOOST_ROUND, valid_sets=[dva],
