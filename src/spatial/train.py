@@ -62,6 +62,19 @@ def depth_settings(depth: int) -> dict:
     return dict(n_layers=depth, fanouts=[FANOUT_PER_LAYER] * depth)
 
 
+def layer_n_bases(kind: str, S: dict):
+    """n_bases passed to the ported layer. full_relation_weights=True (SHARE only; sweep addendum) passes
+    n_bases=None, which makes the ported SHARELayer hold one free [64, 64] matrix per directed edge type
+    with no coefficients. The setting must then also say n_bases=None, so a record cannot be misread."""
+    if not S.get("full_relation_weights", False):
+        return S["n_bases"]
+    if kind != "share":
+        raise ValueError("full_relation_weights applies to SHARE only")
+    if S.get("n_bases") is not None:
+        raise ValueError("full_relation_weights=True needs n_bases=None in the settings")
+    return None
+
+
 class PeakRSS:
     """Samples this process's resident memory every 0.2 s."""
 
@@ -152,7 +165,8 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
                               for s in shuffle_stats]
         sampler = TemporalNeighborSampler(graph, controls.fanouts_for_mode(mode, S["fanouts"]))
         use_edges = mode != "none"
-        model = build(kind, feats, graph.edge_types, hidden=S["hidden"], n_layers=S["n_layers"], n_bases=S["n_bases"])
+        model = build(kind, feats, graph.edge_types, hidden=S["hidden"], n_layers=S["n_layers"],
+                      n_bases=layer_n_bases(kind, S), init_match_bases=S.get("init_match_bases"))
         rec["n_params"] = dict(total=n_params(model), graph_layers=n_params(model, "layers"),
                                encoder=n_params(model, "encoder"), head=n_params(model, "head"))
         opt = torch.optim.AdamW(model.parameters(), lr=S["lr"], weight_decay=S["weight_decay"])

@@ -179,3 +179,120 @@ def test_ported_share_layer_matches_hades_original():
     src, dst = (torch.from_numpy(r.integers(0, 30, 80)) for _ in range(2))
     rel = torch.from_numpy(r.integers(0, 5, 80))
     assert torch.equal(a(h, src, dst, rel, 30), b(h, src, dst, rel, 30))
+
+
+# ------------------------------------------------------------------ sweep addendum: free W_r path and B = 1
+def _rel_outputs(L, h, src, dst, rel, rels):
+    with torch.no_grad():
+        return {int(r): L(h, src[rel == r], dst[rel == r], rel[rel == r], h.shape[0]).clone() for r in rels}
+
+
+def test_free_relation_weights_are_independent(setup):
+    """n_bases=None (full_relation_weights): one free [64, 64] matrix per directed edge type, no coefficients.
+    Changing the matrix of one edge type changes that edge type's output and leaves every other one unchanged."""
+    _, g, feats = setup
+    torch.manual_seed(0)
+    m = build("share", feats, g.edge_types, n_bases=None)
+    n_rel = len(g.edge_types)
+    for L in m.layers:
+        assert L.bases is None and not hasattr(L, "coef")
+        assert tuple(L.W_r.shape) == (n_rel, 64, 64)
+    L = m.layers[0]
+    batch, _ = toy_batch(g, feats)
+    h, src, dst, rel, _ = layer_inputs(m, batch)
+    rels = [int(r) for r in rel.unique()]
+    assert len(rels) >= 2, "toy batch needs edges of at least two edge types"
+    for r0 in rels:
+        before = _rel_outputs(L, h, src, dst, rel, rels)
+        W0 = L.rel_weights().detach().clone()
+        with torch.no_grad():
+            L.W_r[r0] += 0.5
+        W1 = L.rel_weights().detach()
+        after = _rel_outputs(L, h, src, dst, rel, rels)
+        with torch.no_grad():
+            L.W_r[r0] -= 0.5
+        assert [r for r in range(n_rel) if (W1[r] - W0[r]).abs().max() > 0] == [r0]
+        for r in rels:
+            diff = (after[r] - before[r]).abs().max().item()
+            if r == r0:
+                assert diff > 1e-6, (r0, diff)
+            else:
+                assert diff == 0.0, (r0, r, diff)
+
+
+def test_one_basis(setup):
+    """B = 1: every relation's matrix is its own scalar times the single shared basis."""
+    _, g, feats = setup
+    torch.manual_seed(0)
+    m = build("share", feats, g.edge_types, n_bases=1)
+    n_rel = len(g.edge_types)
+    L = m.layers[0]
+    assert tuple(L.bases.shape) == (1, 64, 64) and tuple(L.coef.shape) == (n_rel, 1)
+    W = L.rel_weights().detach()
+    for r in range(n_rel):
+        assert torch.allclose(W[r], L.coef[r, 0].detach() * L.bases[0].detach(), atol=1e-7)
+    W0 = W.clone()
+    with torch.no_grad():
+        L.bases[0] += 0.5
+    W1 = L.rel_weights().detach()
+    assert all((W1[r] - W0[r]).abs().max() > 1e-6 for r in range(n_rel))  # one basis is shared by all
+    batch, _ = toy_batch(g, feats)
+    assert m(batch).shape == (batch.num_seeds,)
+
+
+SWEEP_ARMS = {1: 1, 2: 2, 4: 4, 8: 8, 10: 10, 30: None}  # arm label -> n_bases passed to the layer
+
+
+@pytest.mark.parametrize("label", sorted(SWEEP_ARMS))
+def test_sweep_parameter_counts_at_30_relations(label):
+    l2 = load_tshare_l2()
+    R, D = 30, 64
+    L = l2.LAYERS["share"](D, R, SWEEP_ARMS[label])
+    relation_part = R * D * D if label == 30 else label * D * D + R * label
+    other = (D * D + D) + 2 * D                     # self loop W0 with bias, shared attention vector
+    print(f"\nB = {label}: relation weights {relation_part:,} + other {other:,} = {n_params(L):,} per layer")
+    assert n_params(L) == relation_part + other
+    if label == 30:
+        assert relation_part == 122_880
+
+
+def test_layer_n_bases_setting():
+    from spatial.train import SETTINGS, layer_n_bases
+    assert layer_n_bases("share", dict(SETTINGS)) == 10
+    assert layer_n_bases("share", dict(SETTINGS, n_bases=None, full_relation_weights=True)) is None
+    with pytest.raises(ValueError):
+        layer_n_bases("share", dict(SETTINGS, full_relation_weights=True))        # n_bases must be None too
+    with pytest.raises(ValueError):
+        layer_n_bases("rgcn", dict(SETTINGS, n_bases=None, full_relation_weights=True))
+
+
+# ------------------------------------------------------------------ sweep addendum: post-init variance match to B = 10
+def _built(g, feats, n_bases, match, seed=0):
+    torch.manual_seed(seed)
+    m = build("share", feats, g.edge_types, n_bases=n_bases, init_match_bases=10 if match else None)
+    return m, torch.get_rng_state()
+
+
+@pytest.mark.parametrize("n_bases", [1, 2, 4, 8, None])
+def test_init_variance_matched_to_b10(setup, n_bases):
+    _, g, feats = setup
+    ref, _ = _built(g, feats, 10, False)
+    plain, rng_plain = _built(g, feats, n_bases, False)
+    matched, rng_matched = _built(g, feats, n_bases, True)
+    for L, Lr in zip(matched.layers, ref.layers):          # per layer, equal to B = 10 from the same seed
+        assert torch.isclose(L.rel_weights().var(), Lr.rel_weights().var(), rtol=1e-5)
+    assert torch.equal(rng_plain, rng_matched)             # random-number consumption unchanged
+    for (n, p), (_, q) in zip(plain.named_parameters(), matched.named_parameters()):
+        if n.endswith(".bases") or n.endswith(".W_r"):      # only the relation weights are scaled, by one factor
+            f = (q / p).flatten()
+            assert torch.allclose(f, f[0].expand_as(f), rtol=1e-5)
+        else:
+            assert torch.equal(p, q), n
+
+
+def test_init_match_is_a_no_op_at_b10(setup):
+    _, g, feats = setup
+    a, ra = _built(g, feats, 10, True)
+    b, rb = _built(g, feats, 10, False)
+    assert torch.equal(ra, rb) and not hasattr(a, "init_scale")
+    assert all(torch.equal(p, q) for p, q in zip(a.parameters(), b.parameters()))
