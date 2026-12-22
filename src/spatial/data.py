@@ -20,6 +20,13 @@ def load_dataset(spec: str = DATASET_SPEC):
     return relbench.load_dataset(spec)
 
 
+def load_task(ds, name: str):
+    """Load a task with its test paths behind the lock (spatial.lock.guard_task)."""
+    from .lock import guard_task
+
+    return guard_task(ds.load_task(name))
+
+
 @dataclass
 class FKey:
     child: str
@@ -93,10 +100,33 @@ def official_metric(task) -> str:
     return names[0]
 
 
+_TRUE, _FALSE = {"t", "true", "yes", "1"}, {"f", "false", "no", "0"}
+
+
+def labels(task, df):
+    """Target column as float. Binary targets stored as strings (e.g. eligibilities-adult:
+    't'/'f') are mapped to 1/0; any other value raises."""
+    import numpy as np
+
+    y = df[task.target_col]
+    if task.task_type.value == "binary_classification" and y.dtype == object:
+        s = y.astype(str).str.lower()
+        bad = ~s.isin(_TRUE | _FALSE)
+        if bad.any():
+            raise ValueError(f"unmapped binary labels: {sorted(s[bad].unique())[:5]}")
+        return s.isin(_TRUE).to_numpy(dtype=np.float32)
+    return y.to_numpy(dtype=np.float32)
+
+
 def evaluate_split(task, pred, split: str) -> dict:
     """Official metric on a non-test split. RelBench's `task.evaluate` falls back to the TEST
     table when no target table is given; this always passes the table explicitly."""
     if split == "test":
         raise PermissionError("test split is locked; see spatial.lock")
     table = task.get_table(split)
+    if table.df[task.target_col].dtype == object:
+        import copy
+
+        table = copy.copy(table)
+        table.df = table.df.assign(**{task.target_col: labels(task, table.df)})
     return task.evaluate(pred, target_table=table)

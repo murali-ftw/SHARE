@@ -1,12 +1,12 @@
 """Phase 5: LightGBM baselines, validation only, seed 0. Writes reports/baselines.md and runs/phase5_baselines.json."""
 import sys, time, json; sys.path.insert(0, "src")
 import numpy as np
-from spatial.data import STAGE_A_TASKS, load_dataset, seed_arrays, evaluate_split, official_metric, METRIC_DIRECTION
+from spatial.data import STAGE_A_TASKS, load_dataset, load_task, seed_arrays, evaluate_split, official_metric, METRIC_DIRECTION
 from spatial.graph import build_graph
 from spatial.features import build_features
 from spatial import baselines as B
 
-ds = load_dataset(); tasks = {n: ds.load_task(n) for n in STAGE_A_TASKS}
+ds = load_dataset(); tasks = {n: load_task(ds, n) for n in STAGE_A_TASKS}
 db = tasks[STAGE_A_TASKS[0]].get_db(); g = build_graph(db); feats = build_features(db, ds.val_timestamp)
 rows = []
 for tn, task in tasks.items():

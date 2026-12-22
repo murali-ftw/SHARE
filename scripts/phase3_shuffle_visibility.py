@@ -3,11 +3,11 @@
 import sys; sys.path.insert(0, "src")
 import numpy as np
 from spatial.controls import shuffle_graph
-from spatial.data import STAGE_A_TASKS, load_dataset, seed_arrays
+from spatial.data import STAGE_A_TASKS, load_dataset, load_task, seed_arrays
 from spatial.graph import build_graph
 from spatial.sampling import TemporalNeighborSampler
 
-ds = load_dataset(); tasks = {n: ds.load_task(n) for n in STAGE_A_TASKS}
+ds = load_dataset(); tasks = {n: load_task(ds, n) for n in STAGE_A_TASKS}
 g = build_graph(tasks[STAGE_A_TASKS[0]].get_db()); g2, _ = shuffle_graph(g, 0)
 L = ["# Neighbours visible at seed time: real vs shuffled graph (Phase 3, 2026-12-22)\n",
      "Mean number of eligible incoming edges (edge time and source node time <= seed time) into the seed `studies` node, per edge type, "

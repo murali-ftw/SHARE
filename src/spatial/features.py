@@ -13,6 +13,9 @@ Rules (also written to reports/features.md):
 - Time: for a table with a time column, age = (seed time - row time) in years / 10, computed
   per sampled node against the seed it was sampled for. Static tables get no age.
 - Text columns are dropped. No pretrained text encoder.
+
+This module is numpy/pandas only (no torch), so the LightGBM baselines can use it; the learned
+lookup and projections are in spatial.models.encoder.FeatureEncoder.
 """
 from __future__ import annotations
 
@@ -20,8 +23,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-import torch
-from torch import nn
 
 VOCAB_CAP = 100
 CAT_MAX_UNIQUE = 5000
@@ -136,30 +137,3 @@ def build_features(db, val_timestamp) -> dict[str, TableFeatures]:
 def age_feature(node_time_s: np.ndarray, seed_time_s: np.ndarray) -> np.ndarray:
     """Age of a row relative to its seed's time, in years / 10."""
     return ((seed_time_s - node_time_s) / SECONDS_PER_YEAR / AGE_SCALE_YEARS).astype(np.float32)
-
-
-class FeatureEncoder(nn.Module):
-    """Per node type: Linear(numeric + indicators + age) + sum of categorical embeddings
-    + a learned per-type bias, giving a `hidden`-dim vector. Same module for every model."""
-
-    def __init__(self, feats: dict[str, TableFeatures], hidden: int):
-        super().__init__()
-        self.lin = nn.ModuleDict()
-        self.emb = nn.ModuleDict()
-        self.bias = nn.ParameterDict()
-        for name, tf in feats.items():
-            if tf.num_dim > 0:
-                self.lin[name] = nn.Linear(tf.num_dim, hidden, bias=False)
-            self.emb[name] = nn.ModuleList(nn.Embedding(s, hidden) for s in tf.cat_sizes)
-            self.bias[name] = nn.Parameter(torch.zeros(hidden))
-
-    def forward(self, x_num: dict, x_cat: dict) -> dict:
-        out = {}
-        for name in x_num:
-            h = self.bias[name].expand(x_num[name].shape[0], -1)
-            if name in self.lin:
-                h = h + self.lin[name](x_num[name])
-            for j, e in enumerate(self.emb[name]):
-                h = h + e(x_cat[name][:, j])
-            out[name] = h
-        return out

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from spatial.controls import shuffle_graph
-from spatial.data import STAGE_A_TASKS, load_dataset, seed_arrays
+from spatial.data import STAGE_A_TASKS, load_dataset, load_task, seed_arrays
 from spatial.graph import build_graph
 from spatial.sampling import PLACEHOLDER_FANOUT, TemporalNeighborSampler
 
@@ -14,7 +14,7 @@ N_SEEDS = 200
 @pytest.fixture(scope="module")
 def ctx():
     ds = load_dataset()
-    tasks = {n: ds.load_task(n) for n in STAGE_A_TASKS}
+    tasks = {n: load_task(ds, n) for n in STAGE_A_TASKS}
     # Neither task removes columns, so both see the same database.
     assert all(not t.remove_columns for t in tasks.values())
     db = tasks[STAGE_A_TASKS[0]].get_db()

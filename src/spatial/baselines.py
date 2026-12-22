@@ -87,6 +87,9 @@ def design_matrix(graph, feats, table, ids, t, with_aggregates: bool, agg: Neigh
 
 
 def fit_lightgbm(task_type: str, X_tr, y_tr, X_va, y_va):
+    from . import assert_not_loaded
+
+    assert_not_loaded("torch", "fit_lightgbm")
     import lightgbm as lgb
 
     obj, metric = OBJECTIVE[task_type]

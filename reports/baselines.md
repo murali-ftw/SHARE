@@ -5,9 +5,9 @@ No test data used. Labels: RelBench task tables (train for fitting, val for earl
 | Task | Baseline | Metric (direction) | Validation | Best iteration | Features | Train rows | Val rows | Seconds |
 |---|---|---|---|---|---|---|---|---|
 | study-outcome | LightGBM snapshot | roc_auc (higher is better) | 0.6576 | 15 | 18 | 11,994 | 960 | 0.3 |
-| study-outcome | LightGBM snapshot + neighbour aggregates | roc_auc (higher is better) | 0.6478 | 16 | 46 | 11,994 | 960 | 0.3 |
-| study-adverse | LightGBM snapshot | nmae (lower is better) | 0.1306 | 1267 | 18 | 43,335 | 3,596 | 5.3 |
-| study-adverse | LightGBM snapshot + neighbour aggregates | nmae (lower is better) | 0.1212 | 1054 | 46 | 43,335 | 3,596 | 4.5 |
+| study-outcome | LightGBM snapshot + neighbour aggregates | roc_auc (higher is better) | 0.6478 | 16 | 46 | 11,994 | 960 | 0.4 |
+| study-adverse | LightGBM snapshot | nmae (lower is better) | 0.1306 | 1267 | 18 | 43,335 | 3,596 | 6.1 |
+| study-adverse | LightGBM snapshot + neighbour aggregates | nmae (lower is better) | 0.1212 | 1054 | 46 | 43,335 | 3,596 | 4.9 |
 
 ## Fixed LightGBM settings (no tuning)
 
@@ -20,6 +20,6 @@ No test data used. Labels: RelBench task tables (train for fitting, val for earl
 - Snapshot: the `studies` row (numeric columns raw, categorical codes from the Phase 2 encoder vocabulary as LightGBM categoricals, age of the row at the seed time).
 - Aggregates: for each of the 10 edge types into `studies`, over neighbours eligible at the seed time (same rule as the sampler): count, and mean and std of every numeric neighbour column. One hop only. Exact (prefix sums), checked against brute force in `tests/test_baselines.py`.
 
-## Problem found and fixed
+### Correction (2026-12-22, Phase 6)
 
-The first run ended with exit code 139 (segmentation fault) and no Python traceback. Cause: LightGBM training segfaults on this Mac when torch is imported before LightGBM (OpenMP runtime clash; Temporal-SHARE's `l1_models.py` imports LightGBM first for the same reason). Reproduced with a 100-row LightGBM fit after `import spatial.features` (exit 139). Fix: `src/spatial/__init__.py` imports LightGBM before anything imports torch. After the fix the same check exits 0 and this script ran to completion. No baseline result existed before the fix.
+The fix above was not sufficient. In Phase 6 the graph-model trainer segfaulted (exit 139) with LightGBM imported first. Isolated tests (60 s limit each, fresh processes) showed that, with both libraries loaded in one process, torch matmul under deterministic mode and LightGBM training both crash, in either import order; each library alone runs cleanly (LightGBM ships its own `libomp.dylib`, as does torch). The fix now in place: the two never share a process. `spatial.baselines` (and `spatial.features`) no longer import torch; `spatial.train` refuses to start if LightGBM is loaded, and `fit_lightgbm` refuses if torch is loaded. This script was rerun in a torch-free process: all four validation numbers and best iterations are identical to the table above.

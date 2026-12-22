@@ -18,7 +18,8 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from ..features import FeatureEncoder, TableFeatures
+from ..features import TableFeatures
+from .encoder import FeatureEncoder
 from ..ports import load_tshare_l2
 from ..sampling import Batch
 
