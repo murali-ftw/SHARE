@@ -3,6 +3,7 @@ Every sampled node and edge must have timestamp <= its seed's time. Slow (loads 
 import numpy as np
 import pytest
 
+from spatial.controls import shuffle_graph
 from spatial.data import STAGE_A_TASKS, load_dataset, seed_arrays
 from spatial.graph import build_graph
 from spatial.sampling import PLACEHOLDER_FANOUT, TemporalNeighborSampler
@@ -17,7 +18,9 @@ def ctx():
     # Neither task removes columns, so both see the same database.
     assert all(not t.remove_columns for t in tasks.values())
     db = tasks[STAGE_A_TASKS[0]].get_db()
-    return build_graph(db), tasks
+    g = build_graph(db)
+    g_shuf, stats = shuffle_graph(g, run_seed=0)
+    return {"real": g, "shuffled": g_shuf}, tasks, stats
 
 
 def check_subgraph(g, sub):
@@ -37,15 +40,26 @@ def check_subgraph(g, sub):
 
 
 @pytest.mark.parametrize("task_name", STAGE_A_TASKS)
-@pytest.mark.parametrize("graph_kind", ["real"])
+@pytest.mark.parametrize("graph_kind", ["real", "shuffled"])
 def test_real_val_seeds_no_future(ctx, task_name, graph_kind):
-    g, tasks = ctx
+    graphs, tasks, _ = ctx
+    g = graphs[graph_kind]
     ids, times, _ = seed_arrays(g, tasks[task_name], "val")
     pick = np.random.default_rng(0).choice(len(ids), size=min(N_SEEDS, len(ids)), replace=False)
     sub = TemporalNeighborSampler(g, PLACEHOLDER_FANOUT).sample(
         tasks[task_name].entity_table, ids[pick], times[pick], np.random.default_rng(0))
     n_nodes, n_edges = check_subgraph(g, sub)
     used = [et for et, e in sub.edge_eid.items() if len(e)]
-    print(f"\n{task_name}: {len(pick)} val seeds, {n_nodes} sampled nodes, {n_edges} sampled edges, "
+    print(f"\n{task_name} [{graph_kind}]: {len(pick)} val seeds, {n_nodes} sampled nodes, {n_edges} sampled edges, "
           f"{len(used)} of {len(g.edge_types)} edge types used; all timestamps <= seed time")
     assert n_edges > 0
+
+
+def test_real_shuffle_preserves_degrees_counts_and_changes_half(ctx):
+    from test_controls import check_shuffle
+    graphs, _, stats = ctx
+    check_shuffle(graphs["real"], graphs["shuffled"], stats)
+    print()
+    for s_ in stats:
+        print(f"shuffle {s_['relation']}: edges {s_['n_edges']:,}, endpoints changed {s_['pct_endpoint_changed']:.2f}%, "
+              f"degrees identical {s_['degree_distribution_identical']}, expected unchanged if random {s_['expected_pct_unchanged_if_random']:.2f}%")
