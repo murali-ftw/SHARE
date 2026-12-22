@@ -62,3 +62,23 @@ def link_tables(db) -> list[str]:
         rest = set(t.df.columns) - set(fks) - {t.pkey_col, t.time_col}
         out.append((name, sorted(rest)))
     return out
+
+
+STAGE_A_TASKS = ("study-outcome", "study-adverse")  # chosen by the user after Phase 1
+TIMING_ONLY_TASKS = ("site-success", "eligibilities-adult")  # Phase 6 seconds/epoch only
+
+
+def seed_arrays(graph, task, split: str):
+    """Node ids and int64-second times of a task split's seeds. Refuses the test split
+    here; test access goes through spatial.lock (Phase 6)."""
+    import numpy as np
+
+    from .graph import to_seconds
+
+    if split == "test":
+        raise PermissionError("test split is locked; see spatial.lock")
+    df = task.get_table(split).df
+    ids = graph.node_index[task.entity_table].get_indexer(df[task.entity_col].to_numpy())
+    if (ids < 0).any():
+        raise ValueError(f"{(ids < 0).sum()} seeds not found in {task.entity_table}")
+    return ids.astype(np.int64), to_seconds(df[task.time_col]), df
