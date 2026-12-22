@@ -63,7 +63,10 @@ def depth_settings(depth: int) -> dict:
 
 
 class TestEvaluationDisabled(PermissionError):
-    """with_test=True is refused: no code path computes a test metric before the LOCK_sweep check exists."""
+    """with_test=True without an allowed lock: no code path computes a test metric under Stage A's LOCK."""
+
+
+TEST_LOCKS = (lock.SWEEP,)  # experiments whose lock may open test evaluation in fit
 
 
 def layer_n_bases(kind: str, S: dict):
@@ -133,13 +136,17 @@ def predict(model, sampler, feats, graph, seed_type, ids, t, use_edges, rng, bs)
 
 
 def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None = None,
-        settings: dict | None = None, with_test: bool = False, log=print, pred_path=None) -> dict:
+        settings: dict | None = None, with_test: bool = False, log=print, pred_path=None, test_lock=None) -> dict:
     """pred_path: if given, write per-entity predictions (validation at the best epoch, and test
     when with_test) to this .npz, for the entity bootstrap of the addendum."""
     if with_test:
-        raise TestEvaluationDisabled(
-            "test evaluation is disabled in spatial.train.fit until the sweep runner's prereg/LOCK_sweep check "
-            "exists (owner decision, 2026-12-23). Stage A's prereg/LOCK does not open it.")
+        # Test evaluation only under a lock named here and allowed for new experiments; Stage A's prereg/LOCK
+        # (lock.STAGE_A, the default) never opens it. The named lock is checked before any data is loaded.
+        if test_lock not in TEST_LOCKS:
+            raise TestEvaluationDisabled(
+                f"with_test=True needs test_lock in {[l.lockfile for l in TEST_LOCKS]}; got {test_lock}. "
+                "Stage A's prereg/LOCK does not open test evaluation (owner decision, 2026-12-23).")
+        lock.check_unlocked(spec=test_lock)
     S = dict(SETTINGS, **(settings or {}))
     if max_epochs is not None:
         S["max_epochs"] = max_epochs
@@ -229,14 +236,15 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             rec["val_metric"] = best
         if with_test:
             model.load_state_dict(best_state)
-            lock.check_unlocked()
-            ids_te, t_te, _ = test_seed_arrays(graph, task)
+            lock.check_unlocked(spec=test_lock)
+            ids_te, t_te, _ = test_seed_arrays(graph, task, spec=test_lock)
             p_te = predict(model, sampler, feats, graph, task.entity_table, ids_te, t_te, use_edges,
                            np.random.default_rng(20_000 + seed), S["eval_batch_size"])
             if binary:
                 p_te = 1 / (1 + np.exp(-p_te))
-            rec["test_metric"] = evaluate_test_split(task, p_te)[metric]
-            rec["addendum_sha256"] = lock.check_unlocked()
+            rec["test_metric"] = evaluate_test_split(task, p_te, spec=test_lock)[metric]
+            rec["addendum_sha256"] = lock.check_unlocked(spec=test_lock)
+            rec["test_lock"] = test_lock.lockfile
         if pred_path is not None and not timing_only:
             arrs = dict(val_ids=ids_va, val_t=t_va, val_pred=best_val_pred)
             if with_test:

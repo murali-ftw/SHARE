@@ -19,8 +19,8 @@ PATCH = """
 import sys, json
 sys.path.insert(0, {src!r})
 from spatial import lock
-lock.test_table = lambda task, root=None: task._unguarded_get_table("val")
-lock.check_unlocked = lambda root=None: "validation-stand-in"
+lock.test_table = lambda task, root=None, spec=None: task._unguarded_get_table("val")
+lock.check_unlocked = lambda root=None, spec=None: "validation-stand-in"
 """
 
 

@@ -96,21 +96,22 @@ def _git(root: Path, *args) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
 
-def preflight(root: Path = REPO) -> dict:
+def preflight(root: Path = REPO, spec=None) -> dict:
     """Check every start condition; return HEAD, the pinned code commit X and the addendum sha256.
-    Raises spatial.lock.TestSplitLocked or RunRefused."""
+    Raises spatial.lock.TestSplitLocked or RunRefused. `spec` names the experiment's lock (default Stage A)."""
     from . import lock
 
     root = Path(root)
-    digest = lock.check_unlocked(root)
+    spec = spec or lock.STAGE_A
+    digest = lock.check_unlocked(root, spec)
     st = _git(root, "status", "--porcelain")
     if st.returncode != 0:
         raise RunRefused(f"git status failed: {st.stderr.strip()}")
     if st.stdout.strip():
         raise RunRefused("working tree is not clean (git status --porcelain):\n" + st.stdout.rstrip())
-    m = CODE_COMMIT_RE.findall((root / "prereg" / "addendum.md").read_text())
+    m = CODE_COMMIT_RE.findall((root / spec.addendum).read_text())
     if len(m) != 1:
-        raise RunRefused("prereg/addendum.md must contain exactly one line 'Code commit: <40-hex sha>'"
+        raise RunRefused(f"{spec.addendum} must contain exactly one line 'Code commit: <40-hex sha>'"
                          f" (found {len(m)})")
     x = m[0]
     if _git(root, "cat-file", "-e", f"{x}^{{commit}}").returncode != 0:

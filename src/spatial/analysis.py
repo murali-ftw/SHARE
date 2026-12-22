@@ -155,7 +155,7 @@ def labels_for(seed: dict, boot: dict, delta: float) -> list[str]:
 # ---- one task ----
 def analyse_task(task: str, metric: str, y: np.ndarray, preds: dict, delta: float, nmae_std: float | None = None,
                  n_boot: int = N_BOOT, boot_seed: int = BOOT_SEED, record_metrics: dict | None = None,
-                 primary=PRIMARY, exploratory=None) -> dict:
+                 primary=PRIMARY, exploratory=None, arm_names=None) -> dict:
     """preds: {(model, mode): {seed: per-entity test predictions in test-table order}}.
     record_metrics: optional {(model, mode): {seed: test metric stored in the record}}; each must
     equal the metric recomputed here on the full test table."""
@@ -164,6 +164,7 @@ def analyse_task(task: str, metric: str, y: np.ndarray, preds: dict, delta: floa
     sign = SIGN[metric]
     binary = metric == "roc_auc"
     exploratory = exploratory_pairs() if exploratory is None else exploratory
+    names = ARM_NAMES if arm_names is None else arm_names
     for arm, by_seed in preds.items():
         for s, p in by_seed.items():
             if len(p) != len(y):
@@ -193,7 +194,7 @@ def analyse_task(task: str, metric: str, y: np.ndarray, preds: dict, delta: floa
         d = np.array([sign * (full[a][s] - full[b][s]) for s in seeds])
         D = np.mean([sign * (boot[a][s] - boot[b][s]) for s in seeds], axis=0)
         point = float(np.mean([sign * (full[a][s] - full[b][s]) for s in seeds]))
-        return dict(A=ARM_NAMES.get(a, str(a)), B=ARM_NAMES.get(b, str(b)), arm_a=list(a), arm_b=list(b),
+        return dict(A=names.get(a, str(a)), B=names.get(b, str(b)), arm_a=list(a), arm_b=list(b),
                     seeds=seeds, seed=seed_stats(d), boot=boot_stats(D, point))
 
     prim = []
@@ -211,7 +212,7 @@ def analyse_task(task: str, metric: str, y: np.ndarray, preds: dict, delta: floa
     for arm, by in full.items():
         v = np.array([by[s] for s in sorted(by)])
         st = seed_stats(v)
-        arms[ARM_NAMES.get(arm, str(arm))] = dict(arm=list(arm), n=st["n"], mean=st["mean"], sd=st["sd"],
+        arms[names.get(arm, str(arm))] = dict(arm=list(arm), n=st["n"], mean=st["mean"], sd=st["sd"],
                                                  ci95=st["ci95"], per_seed={int(s): by[s] for s in sorted(by)})
     return dict(task=task, metric=metric, sign=sign, delta=delta, n_test=len(y), n_boot=n_boot, boot_seed=boot_seed,
                 single_class_redraws=redraws, arms=arms, primary=prim, exploratory=expl)
