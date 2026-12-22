@@ -82,3 +82,21 @@ def seed_arrays(graph, task, split: str):
     if (ids < 0).any():
         raise ValueError(f"{(ids < 0).sum()} seeds not found in {task.entity_table}")
     return ids.astype(np.int64), to_seconds(df[task.time_col]), df
+
+
+METRIC_DIRECTION = {"roc_auc": "higher", "nmae": "lower"}
+
+
+def official_metric(task) -> str:
+    names = [m.__name__ for m in task.metrics]
+    assert len(names) == 1, names
+    return names[0]
+
+
+def evaluate_split(task, pred, split: str) -> dict:
+    """Official metric on a non-test split. RelBench's `task.evaluate` falls back to the TEST
+    table when no target table is given; this always passes the table explicitly."""
+    if split == "test":
+        raise PermissionError("test split is locked; see spatial.lock")
+    table = task.get_table(split)
+    return task.evaluate(pred, target_table=table)
