@@ -1,0 +1,9 @@
+data/
+.venv/
+venv/
+runs/
+__pycache__/
+*.pt
+*.parquet
+.pytest_cache/
+.DS_Store
