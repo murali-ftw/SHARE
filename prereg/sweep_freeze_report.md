@@ -80,10 +80,14 @@ Run them from `/Users/muralik/Documents/Programs/SHARE` on branch `testing`.
 2. Start Part 1 (study-outcome, 50 fits; the gate runs first), in the background, with progress on disk:
 
    ```
-   nohup caffeinate -i .venv/bin/python -m spatial.sweep_runner --part 1 > runs/sweep_part1.log 2>&1 &
+   PYTHONPATH=src nohup caffeinate -i .venv/bin/python -m spatial.sweep_runner --part 1 > runs/sweep_part1.log 2>&1 &
    tail -f runs/sweep_part1.log
    ```
 
    Records go to `runs/sweep/`. The run is resumable: rerunning the same command skips finished fits. It ends with `PART_1_DONE`.
 
-   After Part 1: `.venv/bin/python -m spatial.sweep_analysis --task study-outcome`. Then Part 2 with `--part 2` and `runs/sweep_part2.log`.
+   After Part 1: `.venv/bin/python -m spatial.sweep_analysis --task study-outcome`. Then Part 2:
+
+   ```
+   PYTHONPATH=src nohup caffeinate -i .venv/bin/python -m spatial.sweep_runner --part 2 > runs/sweep_part2.log 2>&1 &
+   ```
