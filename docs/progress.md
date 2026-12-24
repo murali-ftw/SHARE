@@ -127,3 +127,10 @@ Design issue found while preparing step 3; it needs a decision before the loader
 | R | 0.01 | 0.1257 | no (and R left the plan) |
 | A | 0.01 | 0.0040 | yes |
 | P | 0.0102 (0.0133 x 0.7705) | 0.0892 | no (and P left the plan) |
+
+## Step 7 (done; `aw-comparison`)
+
+- (a) `scripts/04-adventureworks/run_aw.py`: start rule via `spatial.runner.preflight` with `AW_LOCK`, checked by the parent and every fit process; `--tasks` (plan = A; D, R, P refused) and `--list`; per-fit hardware record (device CPU, platform, CPU and GPU name, torch version and threads); test only through `AW_LOCK`. `aw_lgbm.py` gained the locked test path. `tests/aw`: 58 passed. **Y = `ab9448c8a076f2a936e3aafedcec280ef9590672`.** `git diff --name-only Y..HEAD` = `prereg/addendum_aw_DRAFT.md` only.
+- (b) `prereg/addendum_aw_DRAFT.md` (commit `26f8066`), with deviations (depth 3, shuffle floor, edge-wise layer with tests, per-task fanout and R's cap raise, delta rule, visibility offsets, feature drops, Holm) and the Disclosure section. No `LOCK_aw` written.
+- (c) SHARE2 docs copied unchanged into `docs/04-adventureworks/` (from `ded63b6`, commit `fa5be1b`); this step-7 note is newer than the copy.
+- Not done: the AW analysis code for the six comparisons (needed in the code commit before locking; listed in the draft, section 15). Main run projected 0.2 h for A (upper bound about 0.7 h).
