@@ -53,7 +53,7 @@ Whether a manufacturing order finishes after its due date. `DueDate` is always 1
 
 ### Masks on the seed row and its neighbours
 - `WorkOrder.EndDate` (the label) and `WorkOrder.ModifiedDate`, which equals `EndDate` on 100% of rows.
-- `WorkOrderRouting` time and cost columns: `ScheduledStartDate`, `ScheduledEndDate`, `ActualStartDate`, `ActualEndDate`, `ActualResourceHrs`, `PlannedCost`, `ActualCost`. The latest routing `ActualEndDate` equals the work order's `EndDate` on 93.4% of orders, and `ScheduledEndDate` on 46.5%.
+- `WorkOrderRouting` time and cost columns: `ScheduledStartDate`, `ScheduledEndDate`, `ActualStartDate`, `ActualEndDate`, `ActualResourceHrs`, `PlannedCost`, `ActualCost`, and `ModifiedDate` (equals `ActualEndDate` on 100% of train+val routing rows; found by `scripts/leak_scan.py`, leak L17). The latest routing `ActualEndDate` equals the work order's `EndDate` on 93.4% of orders, and `ScheduledEndDate` on 46.5%.
 - Routing keeps `LocationID` and `OperationSequence` (structure, not label-derived).
 - Design decision: a neighbouring work order of the same product is visible only if it ended before the seed's `StartDate`. Not yet implemented.
 

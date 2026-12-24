@@ -48,9 +48,26 @@ Source: read-only report on the SHARE `spatial` package, 2026-12-24.
 
 ### Open
 
-1. Re-cut the task A boundaries from validation counts.
-2. Task P: the minimum-history rule (proposed: 3 months since first sale) and the validation window.
+1. Re-cut the task A boundaries from validation counts. (Rule set below, step 2.)
+2. Task P: the minimum-history rule and the validation window. (Set below, step 2.)
 3. Equivalence deltas for each task.
-4. Whether class reweighting is allowed for the rare-positive tasks.
-5. Which edge types the LightGBM aggregates use, and whether to add a two-hop variant.
-6. Where the fits run.
+4. ~~Class reweighting~~: decided below (unweighted).
+5. ~~LightGBM aggregates~~: decided below.
+6. ~~Where the fits run~~: decided below.
+
+## 2026-12-24 (later): defaults decided with Murali
+
+1. **Loss is unweighted** for every task. There is no class reweighting, including for the rare-positive tasks (A, scrap check C).
+2. **LightGBM aggregates:**
+   - one hop over all visible relations into the target table;
+   - the same aggregation function as Stage A (count, and mean and SD of each numeric column, over neighbours visible at the seed time);
+   - no two-hop variant.
+3. **Fits run on this Mac, on CPU only.**
+4. **Holm within each task** (confirms item 8 above).
+5. **Strictly-before visibility**, built by giving the sampler `seed_time - 1 second` (confirms item 9 above).
+
+## 2026-12-24: leak scan (step 1)
+
+1. **New mask, L17.** `WorkOrderRouting.ModifiedDate` equals the masked `ActualEndDate` on 100% of 50,876 train+val routing rows. It is masked for D and C, and added to [usecase.md](usecase.md) section 3. See [leak_audit.md](leak_audit.md).
+2. **`ModifiedDate` is dropped from features in every table.** It is an audit timestamp and is never a time column. The Stage A encoder would refuse it in any case: `spatial.features.fit_table` raises on an extra datetime column. The scan showed no other `ModifiedDate` leak; this is a precaution. **Status: added by Claude during the scan, for Murali to review.**
+3. **The scan is clean after L17.** No visible column passes the thresholds on D, R, A or P.
