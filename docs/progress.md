@@ -94,3 +94,10 @@ Design issue found while preparing step 3; it needs a decision before the loader
 
 - **Upper bound for 300 graph fits: about 900 h** on this Mac. The typical time comes after step 5.
 - **Write-ups:** `docs/04-adventureworks/coverage.md` and `timing.md` (commit `92b52b4`).
+
+## Speed diagnosis and fanout probes (2026-12-25, Murali's instruction; stopped at R)
+
+- Gate run stopped at about 00:35. Finished records kept: A and D (all 7 each), R LightGBM. R's one SHARE record (ported layer) moved to `runs/aw/gate_superseded/`.
+- 24 probes, 10 training batches each, train seeds only: `scripts/04-adventureworks/aw_probe.py`, results in `docs/04-adventureworks/fanout.md` (`aw-comparison` commit `fed833c`).
+- Cause: the ported layer's all-relation einsum (decision 7, 2026-12-25), with swapping on P. Fixed in `src/spatial/aw_layers.py` with tests (decision 8). `tests/aw`: 49 passed.
+- Chosen fanouts: D, A, P [10, 10, 10]. **R: no candidate within 10 h (smallest, [5,3,3], projects 10.4 h). STOP before rerunning the gate, as instructed.** Projected main run without R: D 2.8 + A 0.2 + P 3.0 = 6.1 h for 225 graph fits; the LightGBM fits take seconds.
