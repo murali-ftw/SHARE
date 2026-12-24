@@ -251,10 +251,5 @@ Consequences: repeat-purchase windows after 2014-03-01 are truncated (the data e
 
 ## 6. Structural decisions (decided 2026-12-24, to be written into the addendum)
 
-- **Derived edge `SalesOrderDetail` to `Product`** from `ProductID`: +1 relation, 121,317 edges.
-- **`Person` is folded** into `Customer` and `Employee` features: removes 2 relations (19,119 + 290 edges) and the `Person` node type (19,972 nodes).
-- **`Employee` stays a node.** The purchase-order buyers (12 employees) do not overlap with `SalesPerson`.
-- **Both address relations stay**, with the near-collinearity noted.
-- **Time rules:** `TransactionDate < cutoff` on every `TransactionHistory` edge; purchase rows on or after the cutoff are dropped (purchase dates run to 2014-09-22); offers with `StartDate > cutoff` are hidden and later `EndDate` values are open-ended; `Product.SellStartDate` and `SellEndDate` on or after the cutoff are masked.
-- **Resulting graph:** 27 node types, 496,576 nodes, 36 relations (72 directed types), 968,975 edges (1,937,950 directed). Sections 2 to 4 above describe the mechanical graph before these decisions.
+- The structural decisions (derived edge, Person fold, Employee node, both address relations, time rules, resulting graph) are logged in [decisions.md](decisions.md). Sections 2 to 4 above describe the mechanical graph before them.
 - **Task P split:** test cutoffs 2013-10 to 2014-05 (2,128 rows); train and validation use the 2,644 rows before; minimum-history rule and validation window still to be decided.

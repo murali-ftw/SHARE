@@ -1,0 +1,56 @@
+# Decisions log
+
+Each entry is dated. "Decided" items go into the AdventureWorks addendum before any lock. No model has been run.
+
+## 2026-12-24
+
+### Decided
+
+Structural decisions (details and counts in [dataset.md](dataset.md) section 6 and [usecase.md](usecase.md) section 8):
+
+1. **Derived edge `SalesOrderDetail` to `Product`** from `ProductID`: +1 relation, 121,317 edges.
+2. **`Person` is folded into `Customer` and `Employee`.** Its columns become node features. This removes 2 relations (19,119 + 290 edges) and the `Person` node type (19,972 nodes).
+3. **`Employee` stays a node.** The 12 purchase-order buyers do not overlap with the 17 `SalesPerson` ids.
+4. **Both `BillTo` and `ShipTo` address relations stay.** The addendum notes they are near-collinear: 99 of 31,465 orders differ.
+5. **Time rules:**
+   - `TransactionDate < cutoff` on every `TransactionHistory` edge.
+   - `PurchaseOrderHeader` and `PurchaseOrderDetail` rows on or after the cutoff are dropped (purchase dates run to 2014-09-22).
+   - Offers are kept only if `StartDate <= cutoff`; an `EndDate` on or after the cutoff is open-ended.
+   - `Product.SellStartDate` and `SellEndDate` are masked when on or after the cutoff.
+6. **Resulting graph:** 27 node types, 496,576 nodes, 36 relations (72 directed types), 968,975 edges.
+
+Further decisions:
+
+7. **Missing values** are left to the Stage A encoder: numeric missing values get an indicator column, and categorical missing values get code 0. Only all-null and constant columns are dropped.
+8. **Holm correction runs within each task**, not across tasks. This follows the Stage A rule in [models.md](models.md) section 6.
+   - Change: [usecase.md](usecase.md) section 1 said "one family across all four tasks". It now says "within each task". This settles open item 4 in [models.md](models.md) section 9.
+9. **Visibility is strictly before.** A row or edge is visible to a seed only if its time is earlier than the seed time. To build this, the sampler is given `seed_time - 1 second`, since the Stage A sampler is "at or before".
+10. **Scrap check C** is validation-only and outside the Holm family.
+11. **Where the AdventureWorks code goes:**
+    - Branch `comparison` of the SHARE repo, branched from `testing` after the restructure.
+    - Its own pinned code commit and its own start rule.
+    - The locked Stage A files stay untouched.
+    - The loader is injected by monkeypatching `data.load_dataset` and `data.load_task`.
+    - A new module under `src/spatial/` holds the stand-in Database, Table and Task classes.
+
+### Loader findings
+
+Source: read-only report on the SHARE `spatial` package, 2026-12-24.
+
+- **Compound keys are not supported.** The package handles neither compound foreign keys nor compound primary keys. Each FK maps one child column to one parent table.
+- **One compound FK in the data.** `_foreign_keys.parquet` has 90 FKs and 91 column mappings. The compound one is `FK_SalesOrderDetail_SpecialOfferProduct_SpecialOfferIDProductID`. It links `Sales.SalesOrderDetail` (`ProductID`, `SpecialOfferID`) to `Sales.SpecialOfferProduct` (`ProductID`, `SpecialOfferID`). Checked in the file on 2026-12-24.
+- **Entity tables need one unique key column.** `PurchaseOrderDetail` therefore needs a surrogate id.
+- **Time columns are set per table**, not inferred:
+  - `WorkOrder` must use `StartDate`.
+  - Detail tables take their header's order date.
+  - Tables without a time column are static and get `t0`, the earliest time in the database.
+- **The admissibility gate must print cohort sizes.** The cohort shuffle permutes only within groups of equal edge timestamp.
+
+### Open
+
+1. Re-cut the task A boundaries from validation counts.
+2. Task P: the minimum-history rule (proposed: 3 months since first sale) and the validation window.
+3. Equivalence deltas for each task.
+4. Whether class reweighting is allowed for the rare-positive tasks.
+5. Which edge types the LightGBM aggregates use, and whether to add a two-hop variant.
+6. Where the fits run.

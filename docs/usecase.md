@@ -6,7 +6,7 @@ Purpose: test whether a relation-aware graph encoder (SHARE, RGCN, RGAT) adds si
 
 ## 1. The task family
 
-Four tasks go through Holm correction as one family. A fifth (scrap) is a validation-only check and is not in the family.
+Four tasks, each its own Holm family (Holm correction within each task; see [decisions.md](decisions.md)). A fifth (scrap) is a validation-only check and is outside the Holm family.
 
 | Id | Task | Target node | Label | Test rows |
 |---|---|---|---|---|
@@ -192,4 +192,4 @@ Graph size after these decisions: 27 node types, 496,576 nodes, 36 relations (72
 3. Choose train/validation boundaries for D, R and A from validation-only counts.
 4. Decide the neighbour-visibility rules marked "design decision" above (neighbouring work orders in D, other lines of the same purchase order in A).
 5. Write the AdventureWorks addendum, commit it, and have Murali write the lock file.
-6. Build the loader in `SHARE2` for the node and relation set above.
+6. Loader: where it lives and what it must handle are now in [decisions.md](decisions.md).

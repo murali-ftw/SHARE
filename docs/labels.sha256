@@ -1,0 +1,5 @@
+# sha256 of the files written by scripts/build_labels.py. Rebuilt parquet bytes may differ; if hashes differ, compare row counts and label rates in docs/labels_report.md.
+ecaa9f30127274cf461bd0c8e6fa3e5bf7720226aeda1b7cb56e7d1ce6c3b8a1  D.parquet
+da310e04a96d63670073ead31035f23f202c2c64ea9cfca7bc2cdd5051864e86  R.parquet
+2fd2461a6c3553176336b6e4231039d40791ea29e2f0f3c2a5adbdbf3703b922  A.parquet
+bc175646f56fbd3f02a44e76995cfe8a60dc41d552023a67b57e300e3b5c5705  P.parquet
