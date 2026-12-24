@@ -1,0 +1,15 @@
+# SHARE2: AdventureWorks import. Use Python 3.12 (relbench 2.x pins scikit-learn<=1.6.1,
+# which has no wheels for 3.14).
+#   /opt/homebrew/opt/python@3.12/bin/python3.12 -m venv venv312
+#   source venv312/bin/activate && pip install -r requirements.txt
+relbench==2.1.2        # 3.x removed relbench.datasets, which ctu-relational imports
+ctu-relational==0.4.0  # loader for the CTU repository; carries the public guest login itself
+torch>=2.6.0           # ctu_relational imports torch and torch_frame at package import
+pytorch-frame>=0.2.5
+attrs                  # not the unrelated single-file "attr" package, which shadows it
+pandas>=2.2.3
+pyarrow
+pymysql>=1.1.1
+sqlalchemy>=2.0.40
+inflect>=7.5.0
+tqdm
