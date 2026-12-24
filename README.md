@@ -2,17 +2,34 @@
 
 This repository tests whether SHARE, a graph encoder with shared relation weights, differs from RGCN and RGAT when everything else is held fixed. The data is rel-trial, a clinical-trial database from RelBench, with two prediction tasks.
 
-**Main result.** No pre-registered comparison found a difference between SHARE and RGCN or RGAT on either task. On one task, study-adverse, a gradient-boosted tree baseline beat SHARE. The [overview](docs/00-overview/README.md) gives the findings and their limits.
+## Results in short
+
+Test-split means over 10 seeds:
+
+| Model | study-outcome (ROC-AUC, higher is better) | study-adverse (NMAE, lower is better) |
+|---|---|---|
+| SHARE | 0.7126 | 0.1432 |
+| RGCN | 0.7066 | 0.1411 |
+| RGAT | 0.7098 | 0.1435 |
+| SHARE without edges | 0.6927 | 0.1528 |
+| LightGBM with neighbour statistics | 0.7019 | 0.1214 |
+
+- **SHARE against RGCN and RGAT:** no difference was found on either task. SHARE and RGAT are equivalent within the pre-set margin. For SHARE and RGCN, the data cannot tell.
+- **Does the graph help?** Real links beat shuffled links on both tasks. Having links beat having none on study-adverse only.
+- **Simple baseline:** LightGBM beat SHARE on study-adverse. On study-outcome, no difference was detected.
+- **Sharing weights:** on study-outcome, SHARE with a single shared matrix was equivalent to separate weights for every relation. On study-adverse, the test was inconclusive.
+
+These results cover one database and two tasks. Full numbers are on the [Stage A](docs/01-stage-a-rel-trial/README.md) and [sweep](docs/02-basis-sweep/README.md) pages, and the limits are in the [overview](docs/00-overview/README.md).
 
 ## Phase map
 
-| Phase | Status | Result | Docs |
-|---|---|---|---|
-| 01 Stage A on rel-trial | finished, locked | SHARE vs RGAT "equivalent"; SHARE vs RGCN "no detectable difference", on both tasks | [docs](docs/01-stage-a-rel-trial/README.md) |
-| 02 Basis-count sweep | finished, locked | study-outcome: B = 1, 4 and 10 "equivalent" to free weights; study-adverse: inconclusive | [docs](docs/02-basis-sweep/README.md) |
-| 03 Planted-graph control | not locked | none | [docs](docs/03-planted-control/README.md) |
-| 04 AdventureWorks | on branch `comparison` | none here | [docs](docs/04-adventureworks/README.md) |
-| 05 Not run | stopped before any fit | none | [docs](docs/05-not-run/README.md) |
+| Phase | Status | Docs |
+|---|---|---|
+| 01 Stage A on rel-trial | finished, locked | [docs](docs/01-stage-a-rel-trial/README.md) |
+| 02 Basis-count sweep | finished, locked | [docs](docs/02-basis-sweep/README.md) |
+| 03 Planted-graph control | not locked | [docs](docs/03-planted-control/README.md) |
+| 04 AdventureWorks | on branch `comparison` | [docs](docs/04-adventureworks/README.md) |
+| 05 Not run | stopped before any fit | [docs](docs/05-not-run/README.md) |
 
 ## Reference
 
