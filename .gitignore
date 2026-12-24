@@ -1,9 +1,19 @@
+# data and run outputs
 data/
-.venv/
-venv/
 runs/
-__pycache__/
 *.pt
 *.parquet
+nohup.out
+
+# environments
+.venv/
+venv/
+
+# caches
+__pycache__/
+*.pyc
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 .DS_Store
