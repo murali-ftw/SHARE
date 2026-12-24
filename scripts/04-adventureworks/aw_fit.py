@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import spatial.train as T  # noqa: E402  (import before install)
-from spatial import aw_data
+from spatial import aw_data, aw_layers
 
 aw_data.install()
 
@@ -25,13 +25,25 @@ def main(argv=None):
     ap.add_argument("--mode", default="real", choices=["real", "shuffled_cohort", "shuffled_global", "none"])
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--depth", type=int, required=True)
+    ap.add_argument("--fanouts", default=None, help="per-hop fanout, e.g. 10,5,5 (depth must equal its length); "
+                    "default 10 per hop (Stage A)")
+    ap.add_argument("--layer", default="ported", choices=["ported", "edgewise"],
+                    help="edgewise: spatial.aw_layers (same function, per-edge messages); ported: tshare_l2 as is")
     ap.add_argument("--max-epochs", type=int, default=None)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    rec = T.fit(a.task, a.model, a.mode, a.seed, max_epochs=a.max_epochs, settings=T.depth_settings(a.depth),
+    aw_layers.install(a.layer)
+    settings = T.depth_settings(a.depth)
+    if a.fanouts:
+        f = [int(x) for x in a.fanouts.split(",")]
+        if len(f) != a.depth:
+            raise SystemExit(f"--fanouts {f} has {len(f)} hops, --depth is {a.depth}")
+        settings["fanouts"] = f
+    rec = T.fit(a.task, a.model, a.mode, a.seed, max_epochs=a.max_epochs, settings=settings,
                 with_test=False, log=lambda s: print(s, file=sys.stderr, flush=True))
     rec["dataset"] = "adventureworks"
     rec["visibility_offset_s"] = aw_data.TASKS[a.task][4]
+    rec["layer_impl"] = a.layer
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(rec, indent=1, default=float))
     print(json.dumps({k: rec.get(k) for k in ("task", "model", "mode", "seed", "val_metric", "epochs_run",
