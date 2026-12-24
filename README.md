@@ -1,6 +1,6 @@
 # SHARE2: AdventureWorks data and labels
 
-SHARE2 holds the AdventureWorks2014 data, the label tables and the planning documents for the SHARE spatial-encoder benchmark. It has no benchmark code. That code, and the runs, will live on branch `comparison` of the SHARE repo. The docs will move there into `docs/04-adventureworks/`.
+SHARE2 holds the AdventureWorks2014 data, the label tables and the planning documents for the SHARE spatial-encoder benchmark. It has no benchmark code. That code, and the runs, will live on branch `aw-comparison` of the SHARE repo (branched from `testing`; branch `comparison` holds this workspace's own history, which is unrelated to `testing`; do not merge it). The docs will move there into `docs/04-adventureworks/`.
 
 **No model has been run.** `data/` is git-ignored (see [.gitignore](.gitignore)), so the export and label files are not under version control. [docs/labels.sha256](docs/labels.sha256) records the label file hashes.
 

@@ -142,7 +142,7 @@ A null child key means no edge. "Orphans" are child keys with no matching parent
 **Prep still required:**
 - Add a derived direct `SalesOrderDetail` to `Product` edge from `ProductID` (121,317 edges; decided, so that depth 3 reaches products from customers and orders).
 - Keep both `BillTo` and `ShipTo` address relations. They are 99.7% identical (99 of 31,465 orders differ), so 4 of the 74 directed types are near-collinear. State this in the addendum.
-- `TransactionHistory` links to `Product` only. Edges are kept when `TransactionDate < seed_time`.
+- `TransactionHistory` links to `Product` only. Edges are timed at `TransactionDate` + 1 s, so they are visible only when `TransactionDate < seed_time` (sampler rule: at or before t). Per-task visibility offsets are in `docs/decisions.md`.
 - Cut the `WorkOrder` to `ScrapReason` edge (that table is not a node).
 - Twelve foreign keys from chosen tables point to tables that are not nodes (`BusinessEntity`, `UnitMeasure`, `CountryRegion`, `Currency`, `ScrapReason`). Those edges are dropped, so `Vendor` and `Store` get features from their own columns only.
 - Apply the temporal rule to every event edge: drop it when its event is on or after the seed's cutoff.

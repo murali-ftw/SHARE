@@ -18,7 +18,7 @@ Four tasks, each its own Holm family (Holm correction within each task; see [dec
 
 ## 2. Rules that apply to every task
 
-- **Temporal filtering.** Every event row and edge dated on or after a seed's cutoff is dropped from that seed's graph. Static tables (products, locations, vendors, territories) stay.
+- **Temporal filtering.** Every event row and edge dated after the sampler time is hidden from that seed's graph. Static tables (products, locations, vendors, territories) stay. The visibility rule (decided 2026-12-24, [decisions.md](decisions.md)): the sampler sees a node or edge when max(edge time, source time) <= t, with t = seed_time + visibility_offset_s. R and P (cutoff-seeded): offset -1 s, so strictly before the cutoff. D and A (seeded at their own event time): offset 0, at or before, as in Stage A, so a seed sees its own edges; the label-bearing columns of same-instant rows are masked and tested. `TransactionHistory` edges are timed at `TransactionDate` + 1 s, so they are strictly earlier than the seed for every task.
 - **Admissibility gate.** Real edges must beat cohort-shuffled edges by more than 2 times the larger seed SD on validation, with at least 2,000 test rows. If not, the task is reported as "no usable signal" and no test numbers are opened.
 - **Required controls on every task:** no-edge baseline, shuffled-edge baseline, and LightGBM with neighbour aggregates. Candidates: SHARE, RGCN, RGAT, GAT, GraphSAGE.
 - **Leak scan before any lock.** For each task, scan every column in every table within two hops for an exact match with the label or its date columns, or single-column AUC above 0.95. Two leaks below (`WorkOrder.ModifiedDate`, `PurchaseOrderHeader.Status`) were found by hand and would have been found by this scan.

@@ -34,7 +34,7 @@ Scope: the question is whether a relation-aware graph encoder adds signal beyond
 ### 2.2 Graph and sampler (Stage A, section 5)
 - Nodes are table rows. Each foreign key gives a forward edge (child to parent) and a reverse edge. After the structural decisions there are 36 relations, so 72 directed edge types (including the derived `SalesOrderDetail` to `Product` relation).
 - Edge time is the child row's time; static tables get the earliest time in the database.
-- Temporal rule: an edge is visible to a seed at time t only if the edge time and the source node's time are before t, at every hop, with t always the seed's time. Stage A used "at or before"; `docs/usecase.md` uses strict "before" for every `TransactionHistory` edge and for cutoff-based tasks. The strict rule is the proposal here and must be written into the AdventureWorks addendum (pending).
+- Temporal rule: as in Stage A, an edge is visible at sampler time t only if the edge time and the source node's time are at or before t, at every hop, with t the seed's sampler time. The visibility rule (decided 2026-12-24, [decisions.md](decisions.md)): the sampler sees a node or edge when max(edge time, source time) <= t, with t = seed_time + visibility_offset_s. R and P (cutoff-seeded): offset -1 s, so strictly before the cutoff. D and A (seeded at their own event time): offset 0, at or before, as in Stage A, so a seed sees its own edges; the label-bearing columns of same-instant rows are masked and tested. `TransactionHistory` edges are timed at `TransactionDate` + 1 s, so they are strictly earlier than the seed for every task.
 - Sampling: uniform without replacement among visible in-neighbours, one disjoint tree per seed.
 - Depth 3, fanout [10, 10, 10], batch 512 training seeds (evaluation batch 1,024). Stage A fixed these for Stage B. The depth rule in Stage A is a coverage rule (the smallest depth at which every edge type visible at validation seed time is reachable from the target table), never validation accuracy. It will be evaluated per task and reported; if it demands more than 3 for any task, that is a deviation and needs the addendum.
 
@@ -195,15 +195,15 @@ Six primary comparisons per task, in this order:
 | Relations per basis (R / B) | 3 | 7.2 |
 | Tasks | 2 | 4 (plus a validation-only scrap check) |
 | Task types | one classification, one regression | three classification, one regression |
-| Visibility rule | at or before the seed time | strict "before" proposed |
+| Visibility rule | at or before the seed time | at or before t = seed_time + offset: offset -1 s for R and P, 0 for D and A; `TransactionHistory` at `TransactionDate` + 1 s |
 | Environment | the SHARE repo `.venv` (Python 3.11, torch 2.15, PyG 2.8.1, LightGBM 4.7) | not decided; `SHARE2` holds data and docs only |
 
 ## 9. Open items
 
 1. Plug the AdventureWorks loader into the `spatial` package, or fork it; decide where the code lives and which environment runs the fits.
 2. Set equivalence deltas per task from validation noise.
-3. Decide the strict "before" visibility rule and write it into the addendum.
-4. Decide whether tasks are separate Holm families (the Stage A rule, which this document follows) or one family across tasks as `docs/usecase.md` section 1 says. The two documents conflict; I recommend the Stage A rule.
+3. ~~Visibility rule~~: decided 2026-12-24 (per-task offset), see `docs/decisions.md`; to be written into the addendum.
+4. ~~Holm families~~: decided 2026-12-24, Holm within each task (the Stage A rule), see `docs/decisions.md`.
 5. Specify the per-task edge-type lists for the LightGBM aggregates, and whether to add a two-hop variant.
 6. Compute the encoder parameter count once features exist, and recompute all totals from the code.
 7. Run one validation-only timing and memory fit per task before estimating total compute.

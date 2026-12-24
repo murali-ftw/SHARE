@@ -64,3 +64,33 @@ Design issue found while preparing step 3; it needs a decision before the loader
   - keep "at or before" for a seed's own row;
   - time a seed's own outgoing foreign keys at `t0`;
   - give detail tables no time column.
+
+## Resumed 2026-12-24 with changes A to C (see [decisions.md](decisions.md))
+
+## Step 3: loader (done, on `aw-comparison`)
+
+- **Branch.** On SHARE `testing`, only `docs/04-adventureworks/README.md` was changed (commit `eacbe60`, "docs: point AW to aw-comparison"). Then `aw-comparison` was created from `testing` in the worktree `/Users/muralik/Documents/Programs/SHARE-worktrees/aw-comparison`. `origin/comparison` is untouched.
+- **Loader.** `src/spatial/aw_data.py`, commit `66d2dc3`. Nothing in `spatial.data`, `train`, `runner` or `analysis` was edited. Injection is by monkeypatching (`aw_data.install()`).
+- **Graph:** 27 node types, 496,576 nodes, 36 relations (72 directed types), 968,975 edges. These equal `dataset.md` section 6.
+- **Compound FK** `FK_SalesOrderDetail_SpecialOfferProduct_SpecialOfferIDProductID`, through a surrogate key. Surrogates: `SpecialOfferProduct`, `ProductVendor`, `WorkOrderRouting`. `PurchaseOrderDetailID` is unique, so it needs no surrogate.
+- **Tests:** `tests/aw`, 33 passed. Visibility results (change B):
+  - Every train and val seed of D, A, R and P has at least one visible hop-1 edge (share 1.0000).
+  - Every D and A seed sees its own parent edges (share 1.0000): D `Product`; A `Product` and `PurchaseOrderHeader`.
+  - No label-bearing column reaches a feature or edge.
+  - R and P: no node or edge dated at or after the cutoff is sampled (200 seeds × train/val, depth 3).
+- **Deviation 1 (shuffle floor).** `SalesOrderHeader.ShipMethodID -> ShipMethod` cannot reach Stage A's 50% shuffle floor (2 values; global shuffle 21.4%, cohort 4.0%). It is exempt from the floor and reported.
+
+## Step 4: timing (done, validation only)
+
+- **Deviation 2 (depth).** The coverage rule gives depth 6 (D), 6 (A), 7 (R) and 5 (P). Those depths are infeasible: 80,000 to more than 380,000 sampled nodes per seed. Depth 3 is used instead (the Stage A section 16 freeze). For Murali to confirm.
+- **Timing fits:** SHARE, seed 0, real edges, 3 epochs, depth 3.
+
+| task | s/epoch | peak RSS (GB) | 50-epoch fit (min) | 75 graph fits, upper bound (h) |
+|---|---|---|---|---|
+| D | 38.6 | 14.95 | 32.2 | 40.2 |
+| A | 1.6 | 6.32 | 1.3 | 1.6 |
+| R | 210.8 | 15.76 | 175.7 | 219.6 |
+| P | 612.6 | 18.15 | 510.5 | 638.2 |
+
+- **Upper bound for 300 graph fits: about 900 h** on this Mac. The typical time comes after step 5.
+- **Write-ups:** `docs/04-adventureworks/coverage.md` and `timing.md` (commit `92b52b4`).

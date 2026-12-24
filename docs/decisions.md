@@ -24,10 +24,10 @@ Further decisions:
 7. **Missing values** are left to the Stage A encoder: numeric missing values get an indicator column, and categorical missing values get code 0. Only all-null and constant columns are dropped.
 8. **Holm correction runs within each task**, not across tasks. This follows the Stage A rule in [models.md](models.md) section 6.
    - Change: [usecase.md](usecase.md) section 1 said "one family across all four tasks". It now says "within each task". This settles open item 4 in [models.md](models.md) section 9.
-9. **Visibility is strictly before.** A row or edge is visible to a seed only if its time is earlier than the seed time. To build this, the sampler is given `seed_time - 1 second`, since the Stage A sampler is "at or before".
+9. **(Superseded 2026-12-24, change B below.)** **Visibility is strictly before.** A row or edge is visible to a seed only if its time is earlier than the seed time. To build this, the sampler is given `seed_time - 1 second`, since the Stage A sampler is "at or before".
 10. **Scrap check C** is validation-only and outside the Holm family.
 11. **Where the AdventureWorks code goes:**
-    - Branch `comparison` of the SHARE repo, branched from `testing` after the restructure.
+    - (Superseded 2026-12-24, change A below: branch `aw-comparison`.) Branch `comparison` of the SHARE repo, branched from `testing` after the restructure.
     - Its own pinned code commit and its own start rule.
     - The locked Stage A files stay untouched.
     - The loader is injected by monkeypatching `data.load_dataset` and `data.load_task`.
@@ -64,7 +64,7 @@ Source: read-only report on the SHARE `spatial` package, 2026-12-24.
    - no two-hop variant.
 3. **Fits run on this Mac, on CPU only.**
 4. **Holm within each task** (confirms item 8 above).
-5. **Strictly-before visibility**, built by giving the sampler `seed_time - 1 second` (confirms item 9 above).
+5. **(Superseded 2026-12-24, change B below.)** Strictly-before visibility, built by giving the sampler `seed_time - 1 second` (confirms item 9 above).
 
 ## 2026-12-24: leak scan (step 1)
 
@@ -92,3 +92,36 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
    - The rule removed 144 train and 268 val rows, and no test rows.
 5. **Files rebuilt:** `data/labels/*.parquet`, [labels_report.md](labels_report.md) (which now gives test rows as counts only) and [labels.sha256](labels.sha256).
 6. **Test statistics removed from the docs:** test positives, test rates and two AUCs computed on 2014 lines were taken out of [usecase.md](usecase.md) and [models.md](models.md).
+
+## 2026-12-24: changes A to C (Murali), and the step 3 loader
+
+1. **A. Branch.**
+   - `origin/comparison` is left untouched, and nothing is force-pushed.
+   - In SHARE, `aw-comparison` was created from `testing` (`eacbe60`), in the worktree `/Users/muralik/Documents/Programs/SHARE-worktrees/aw-comparison`.
+   - Before that, on `testing`, only `docs/04-adventureworks/README.md` was changed: commit `eacbe60`, "docs: point AW to aw-comparison". It says code and runs live on `aw-comparison`, and that `comparison` holds the SHARE2 workspace history (unrelated; do not merge).
+   - Every step and doc now says `aw-comparison`.
+   - Not changed, because the instruction allowed one file only: SHARE `README.md` line 31 and `docs/README.md` line 23 on `testing` still say "on branch `comparison`".
+2. **B. Visibility rule.** This replaces `seed_time - 1 second` for every task.
+   - The stand-in Task has `visibility_offset_s`: R and P = −1 (strict, cutoff-seeded); D and A = 0 (at or before the seed's own event time, as in Stage A, so a seed sees its own edges).
+   - The label tables' `seed_time` values are unchanged.
+   - `TransactionHistory` edge time is `TransactionDate + 1 s`.
+   - Tests check that no label-bearing column of D or A reaches any feature or edge, that every D and A seed sees its own parent edges, and that R and P see nothing dated at or after the cutoff.
+   - `usecase.md` section 2, `models.md` sections 2, 8 and 9, and `dataset.md` section 3 were updated.
+3. **C. Disclosure section** in the draft addendum (step 7).
+4. **Loader decisions (step 3).** Details are in `docs/04-adventureworks/loader.md` on `aw-comparison`.
+   - **One database for all four tasks.** It drops the union of every task's masks.
+   - **Extra datetime columns are dropped.** Every datetime column that is not a table's time column is removed, because the Stage A encoder refuses extra datetime columns. This also covers the `SellStartDate`/`SellEndDate` and offer `EndDate` rules.
+   - **Also dropped:** non-key id columns, and all-null or constant columns.
+   - **Routing time.** `WorkOrderRouting` is timed at its work order's `StartDate`, which equals `ScheduledStartDate` on 100% of rows (`dataset.md` section 2.2).
+   - **No surrogate for `PurchaseOrderDetail`.** `PurchaseOrderDetailID` is unique on its own, so it needs no surrogate (this corrects "Loader findings" above). Surrogates were added for `SpecialOfferProduct`, `ProductVendor` and `WorkOrderRouting`.
+   - **Node names** become `Schema_Table`, because torch module names cannot contain `.`.
+   - **Encoder train rows:** rows before the task's first validation time (D 2013-07-01, A 2013-09-01, R 2013-12-01, P 2013-04-01).
+   - **NMAE (P):** MAE divided by the population SD of the train labels.
+5. **Deviation, for Murali to confirm: shuffle floor.**
+   - Stage A requires at least 50% of endpoints to change in every relation. `SalesOrderHeader.ShipMethodID -> ShipMethod` cannot reach that: 2 values, global shuffle 21.4%, cohort shuffle 4.0%.
+   - That one relation is exempt from the floor, still shuffled and reported. All other relations are at 56.8% or more under the cohort shuffle.
+6. **Deviation, for Murali to confirm: depth.**
+   - The Stage A coverage rule gives depth 6 for D, 6 for A, 7 for R and 5 for P.
+   - At those depths a sampled tree has about 80,000 to 380,000 nodes per seed. A batch of 512 seeds would need roughly 40M to 200M nodes, so a single hidden-size tensor would exceed the 20 GB stop rule and the Mac's 24 GB of RAM.
+   - Stage A section 16 freezes depth 3 for Stage B, and `models.md` says a deeper rule depth is a deviation that needs the addendum.
+   - Timing and gate fits therefore use depth 3 (`docs/04-adventureworks/coverage.md`).
