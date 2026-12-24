@@ -101,3 +101,29 @@ Design issue found while preparing step 3; it needs a decision before the loader
 - 24 probes, 10 training batches each, train seeds only: `scripts/04-adventureworks/aw_probe.py`, results in `docs/04-adventureworks/fanout.md` (`aw-comparison` commit `fed833c`).
 - Cause: the ported layer's all-relation einsum (decision 7, 2026-12-25), with swapping on P. Fixed in `src/spatial/aw_layers.py` with tests (decision 8). `tests/aw`: 49 passed.
 - Chosen fanouts: D, A, P [10, 10, 10]. **R: no candidate within 10 h (smallest, [5,3,3], projects 10.4 h). STOP before rerunning the gate, as instructed.** Projected main run without R: D 2.8 + A 0.2 + P 3.0 = 6.1 h for 225 graph fits; the LightGBM fits take seconds.
+
+## Murali's decisions after the probes (2026-12-25), see decisions 10 to 12
+
+- R fanout [5, 3, 3] (cap raised to 12 h after the probes); edge-wise layer for every task; delta rule for step 6.
+
+## Step 5: admissibility gate (done, validation only; `aw-comparison`, edge-wise layer)
+
+| task | fanout | (a) real - shuffle vs 2 x larger SD | (b) abs(LightGBM+agg - real) vs 2 x real SD | test rows | verdict |
+|---|---|---|---|---|---|
+| A | [10,10,10] | +0.0239 vs 0.0133 | 0.0132 vs 0.0040 | 5,278 | usable |
+| D | [10,10,10] | +0.0028 vs 0.0026 | 0.0002 vs 0.0026 | 16,089 | no usable signal |
+| R | [5,3,3] | +0.0229 vs 0.1257 | 0.0258 vs 0.1257 | 15,128 | no usable signal |
+| P | [10,10,10] | +0.0571 vs 0.1660 (NMAE) | 0.0506 vs 0.0892 | 2,128 | no usable signal |
+
+- Not every task failed, so no STOP. D, R and P leave the plan (decision 13).
+- Gate fit times (s per SHARE fit, mean): A 10, D 110, R 219, P 267. Peak RSS at most 11.9 GB (P).
+- Ported-layer D and A records: appendix of `gates.md`, not used (decision 14).
+
+## Step 6: deltas (done, validation only; rule = decision 12)
+
+| task | delta | 2 x val seed SD (SHARE real) | equivalence demonstrable at delta |
+|---|---|---|---|
+| D | 0.01 | 0.0026 | yes (but D left the plan) |
+| R | 0.01 | 0.1257 | no (and R left the plan) |
+| A | 0.01 | 0.0040 | yes |
+| P | 0.0102 (0.0133 x 0.7705) | 0.0892 | no (and P left the plan) |

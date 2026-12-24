@@ -143,3 +143,8 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
     - P: delta = 0.0133 x the mean validation NMAE of SHARE with real edges in the P gate, rounded to 4 decimals (Stage A: 0.002 against 0.1507).
     - For each task, 2 x the validation seed SD of SHARE real edges is printed next to delta. Where 2 x SD exceeds delta, `deltas.md` and the addendum state that equivalence cannot be demonstrated at that delta for that task. Delta is not changed to fit the noise.
     - This replaces "open item 3" (equivalence deltas) above; the Stage A delta itself still has no derivation in its addendum, so this is a decision, not a derivation.
+
+## 2026-12-25: gate outcome (step 5, validation only)
+
+13. **Only task A passes the gate.** D, R and P are "no usable signal" and leave the plan; no test number is opened for them (usecase.md section 2). `run_aw.py` runs A only and refuses D, R and P. Details: `docs/04-adventureworks/gates.md` on `aw-comparison`.
+14. **Layer equivalence in practice.** A's edge-wise gate fits reproduce the ported-layer fits exactly (every seed, to 4 decimals). D's do not (real mean 0.8079 vs 0.8076): the same function with different float summation order gives slightly different training paths over 77 batches per epoch. The ported records are in the gates.md appendix and are not used.
