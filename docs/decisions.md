@@ -133,3 +133,13 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
 9. **Fanout rule (deviation from Stage A's [10, 10, 10], for Murali to confirm):** per task, the candidate among [10,10,10], [10,5,5], [5,5,5], [10,5,3], [5,3,3] with the most sampled nodes per seed whose projected 75-graph-fit time is at most 10 h; same fanout for every arm; depth 3; timing and subgraph size only. Typical epochs from the finished gate fits (epoch counts only): D 12.3, A 15.8, R 18.0 (one fit), P 14.4 (pooled; no P fit had finished).
    - D: [10, 10, 10], 2.8 h. A: [10, 10, 10], 0.2 h. P: [10, 10, 10], 3.0 h. Unchanged from Stage A.
    - **R: no candidate within 10 h.** [10,10,10] 28.2 h, [10,5,5] 14.5 h, [5,5,5] 14.5 h, [10,5,3] 12.6 h, [5,3,3] 10.4 h. Per the instruction, reported and stopped. R's typical-epoch figure rests on one gate fit.
+
+## 2026-12-25 (later): decisions by Murali after the fanout probes
+
+10. **R fanout [5, 3, 3]** for every arm of R. The selection cap was 10 h before the probes; it was raised to 12 h after R missed it by 0.4 h (the smallest candidate, [5, 3, 3], projects 10.4 h). Only timing was used, no validation metric. The pooled-epoch projection is not used. D, A and P stay at [10, 10, 10]. This supersedes the R STOP in item 9.
+11. **Edge-wise layer for every task (item 8 confirmed in use).** The gate is rerun for D and A with the edge-wise layer; their ported-layer gate records are kept in `runs/aw/gate_ported/` and reported in a marked appendix of `gates.md`, not used.
+12. **Step 6 delta rule**, fixed before any test result and from validation only:
+    - D, R, A: delta = 0.01 ROC-AUC (as in Stage A).
+    - P: delta = 0.0133 x the mean validation NMAE of SHARE with real edges in the P gate, rounded to 4 decimals (Stage A: 0.002 against 0.1507).
+    - For each task, 2 x the validation seed SD of SHARE real edges is printed next to delta. Where 2 x SD exceeds delta, `deltas.md` and the addendum state that equivalence cannot be demonstrated at that delta for that task. Delta is not changed to fit the noise.
+    - This replaces "open item 3" (equivalence deltas) above; the Stage A delta itself still has no derivation in its addendum, so this is a decision, not a derivation.
