@@ -66,9 +66,9 @@ Command: `venv312/bin/python scripts/leak_scan.py --write` (train+val rows only;
 | task | seeds (train+val) | train | val | columns screened | visible | visible flagged | masked | masked flagged |
 |---|---|---|---|---|---|---|---|---|
 | D | 56,502 | 39,031 | 17,471 | 84 | 66 | 0 | 18 | 2 |
-| A | 3,567 | 878 | 2,689 | 100 | 92 | 0 | 8 | 1 |
+| A | 3,567 | 1,677 | 1,890 | 100 | 92 | 0 | 8 | 1 |
 | R | 97,283 | 85,239 | 12,044 | 76 | 76 | 0 | 0 | 0 |
-| P | 2,644 | 1,584 | 1,060 | 129 | 127 | 0 | 2 | 0 |
+| P | 2,232 | 1,176 | 1,056 | 129 | 127 | 0 | 2 | 0 |
 
 **D** (AUC). Flagged visible columns: none.
 Masked columns flagged (positive controls): `WorkOrder.EndDate` (1.000, eq 1.00), `WorkOrder.ModifiedDate` (1.000, eq 1.00).
@@ -76,7 +76,7 @@ Strongest visible columns: `n(WorkOrderRouting+Location)` 0.807, `WorkOrder.Prod
 
 **A** (AUC). Flagged visible columns: none.
 Masked columns flagged (positive controls): `PurchaseOrderDetail.RejectedQty` (1.000, eq 0.92).
-Strongest visible columns: `Employee.Person.ModifiedDate` 0.731, `n(other lines same order)` 0.290, `ProductVendor.UnitMeasureCode` 0.707, `PurchaseOrderDetail.LineTotal` 0.704, `Employee.JobTitle` 0.700.
+Strongest visible columns: `Employee.Person.ModifiedDate` 0.731, `ProductVendor.UnitMeasureCode` 0.730, `n(other lines same order)` 0.290, `PurchaseOrderDetail.LineTotal` 0.704, `Employee.Person.FirstName` 0.695.
 
 **R** (AUC). Flagged visible columns: none.
 Masked columns flagged (positive controls): none.
@@ -84,5 +84,5 @@ Strongest visible columns: `n(SalesOrderDetail)` 0.663, `max(SalesOrderHeader.On
 
 **P** (Spearman rho). Flagged visible columns: none.
 Masked columns flagged (positive controls): none.
-Strongest visible columns: `units(last month)` 0.873, `max(SalesOrderDetail.ModifiedDate)` 0.598, `max(SalesOrderDetail.OrderDate)` 0.598, `mean(WorkOrder.StartDate)` 0.515, `mean(WorkOrder.DueDate)` 0.515.
+Strongest visible columns: `units(last month)` 0.880, `max(SalesOrderDetail.ModifiedDate)` 0.648, `max(SalesOrderDetail.OrderDate)` 0.648, `mean(WorkOrder.DueDate)` 0.506, `mean(WorkOrder.StartDate)` 0.506.
 

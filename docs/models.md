@@ -135,7 +135,7 @@ Sharing ratio: 72 relations over 10 bases is 7.2 relations per basis, against 3 
 | A, purchase-line rejection | `PurchaseOrderDetail` | its header's `OrderDate` | binary cross-entropy | ROC-AUC | pending |
 | P, product demand | `Product` at a monthly cutoff | the cutoff month start | L1 on log1p(units) | NMAE (MAE divided by train-label SD, on the log scale) | pending |
 
-Deltas are set from validation noise before the lock, never from test. Test sizes and positives are in `docs/usecase.md`.
+Deltas are set from validation noise before the lock, never from test. Test row counts are in `docs/labels_report.md`; test positives are not reported.
 
 ## 5. Controls and baselines
 
@@ -207,4 +207,4 @@ Six primary comparisons per task, in this order:
 5. Specify the per-task edge-type lists for the LightGBM aggregates, and whether to add a two-hop variant.
 6. Compute the encoder parameter count once features exist, and recompute all totals from the code.
 7. Run one validation-only timing and memory fit per task before estimating total compute.
-8. Decide whether any class reweighting is allowed for the rare-positive tasks (task A has 287 positives in 5,278 test lines).
+8. Decide whether any class reweighting is allowed for the rare-positive tasks (task A has 107 validation positives; decided 2026-12-24: unweighted, see `docs/decisions.md`).

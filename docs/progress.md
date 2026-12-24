@@ -20,3 +20,19 @@ Each step adds what was done and its numbers. Only train and validation rows are
   - A: buyer `Person.ModifiedDate`, 0.731 (dropped by the `ModifiedDate` rule);
   - R: line count, 0.663;
   - P: last month's units, rho 0.873.
+
+## Step 2: labels frozen (2026-12-24, done)
+
+`scripts/build_labels.py` was edited and rerun. It rebuilt `data/labels/*.parquet`, [labels_report.md](labels_report.md) and [labels.sha256](labels.sha256). No test boundary moved, and test rows are counted only.
+
+| task | train rows / pos / rate | val rows / pos / rate | test rows |
+|---|---|---|---|
+| D (unchanged) | 39,031 / 11,561 / 0.296 | 17,471 / 5,857 / 0.335 | 16,089 |
+| A (cut 2013-09-01) | 1,677 / 169 / 0.101 | 1,890 / 107 / 0.057 | 5,278 |
+| R (unchanged; label shift is a limitation) | 85,239 / 10,030 / 0.118 | 12,044 / 2,462 / 0.204 | 15,128 |
+| P (history >= 3 months; val 2013-04 to 2013-09) | 1,176, zero share 0.305 | 1,056, zero share 0.413 | 2,128 |
+
+- **A cannot meet the rule.** 150 positives in each of train and val is impossible with 276 train+val positives. The best feasible monthly cut is 2013-09-01, the only one with at least 1,500 train rows. Val has 107 positives.
+- **P:** the minimum-history rule removed 144 train rows, 268 val rows and 0 test rows.
+- **Test statistics removed from the docs:** test positives and rates, and two AUCs on 2014 lines, were taken out of [usecase.md](usecase.md) and [models.md](models.md).
+- **Leak scan rerun on the frozen splits:** 0 visible columns flagged.

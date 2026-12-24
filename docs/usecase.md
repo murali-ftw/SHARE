@@ -11,10 +11,10 @@ Four tasks, each its own Holm family (Holm correction within each task; see [dec
 | Id | Task | Target node | Label | Test rows |
 |---|---|---|---|---|
 | D | Work-order lateness | `Production.WorkOrder` | `EndDate > DueDate` | 16,089 (StartDate from 2014-01-01) |
-| R | Customer repeat purchase | `Sales.Customer` | another order within 90 days of 2014-03-01 | 15,128 customers, 3,056 positives |
-| A | Purchase-line rejection | `Purchasing.PurchaseOrderDetail` | `RejectedQty > 0` | 5,278 (ordered from 2014-01-01), 287 positives |
+| R | Customer repeat purchase | `Sales.Customer` | another order within 90 days of 2014-03-01 | 15,128 customers |
+| A | Purchase-line rejection | `Purchasing.PurchaseOrderDetail` | `RejectedQty > 0` | 5,278 (ordered from 2014-01-01) |
 | P | Product demand | `Production.Product` at a monthly cutoff | log units sold in the next calendar month | 2,128 (cutoffs 2013-10 to 2014-05) |
-| C | Work-order scrap (validation only) | `Production.WorkOrder` | `ScrappedQty > 0` | 190 positives in 16,089 rows |
+| C | Work-order scrap (validation only) | `Production.WorkOrder` | `ScrappedQty > 0` | 16,089 rows |
 
 ## 2. Rules that apply to every task
 
@@ -63,12 +63,12 @@ The tabular model with product aggregates will be strong. A tie is the likely ou
 ## 4. Task R: customer repeat purchase
 
 ### What is predicted
-Whether a customer places another order within 90 days of the cutoff. The positive rate is 20.2%.
+Whether a customer places another order within 90 days of the cutoff. The positive rate is 0.118 on train and 0.204 on validation ([labels_report.md](labels_report.md)).
 
 ### Target nodes and split
-`Sales.Customer` nodes with at least one order before 2014-03-01: 15,128 customers, 3,056 positives. Customers whose first order falls after the cut are excluded. Only the 2014-03-01 cutoff with a 90-day window is valid, because the data ends 2014-06-30 and later cutoffs or longer horizons are truncated.
+`Sales.Customer` nodes with at least one order before 2014-03-01: 15,128 customers. Customers whose first order falls after the cut are excluded. Only the 2014-03-01 cutoff with a 90-day window is valid, because the data ends 2014-06-30 and later cutoffs or longer horizons are truncated.
 
-Proposed split (not yet checked): train on earlier cutoffs, validate at 2013-12-01 (label window ends 2014-02-28), test at 2014-03-01.
+Split (frozen 2026-12-24, step 2): train on monthly cutoffs 2012-01 to 2013-09, validate at 2013-12-01 (label window ends 2014-02-28), test at 2014-03-01. The label rate shifts from 0.118 (train) to 0.204 (val); this is a reported limitation.
 
 ### Why it is a fair test
 - Stores reorder at 70.6% against 18.0% for individuals (store customers average 5.99 orders, individuals 1.50).
@@ -102,10 +102,10 @@ The store flag must be in the tabular baseline. The target is a behaviour label,
 Whether a supplier order line has at least one rejected unit (`RejectedQty > 0`). Overall about 6.4%.
 
 ### Target nodes and split
-`Purchasing.PurchaseOrderDetail`: 8,845 lines on 4,012 headers, from 86 vendors. The test window is lines ordered from 2014-01-01: 5,278 lines, 287 positives. Only 3,567 lines (276 positives) fall before 2014, and 2,988 (243 positives) before 2013-12-01, so training data is thin. The train/validation boundary is a design decision.
+`Purchasing.PurchaseOrderDetail`: 8,845 lines on 4,012 headers, from 86 vendors. The test window is lines ordered from 2014-01-01: 5,278 lines. Only 3,567 lines (276 positives) fall before 2014, so training data is thin. The train/validation boundary is frozen at 2013-09-01 (step 2; [decisions.md](decisions.md)): train 1,677 lines (169 positives), val 1,890 (107).
 
 ### Why it is a fair test
-- A vendor's past rejection rate gives AUC 0.74 on 2014 lines, and a product's gives 0.77. There is real signal in the vendor and product neighbourhood, and also a strong tabular baseline.
+- Vendor and product history are expected to carry signal, and also give a strong tabular baseline. (Two AUCs computed earlier on the 2014 test-window lines were removed on 2026-12-24 under the rule that no test statistic is used.)
 - 22% of purchase lines are for products with a single listed vendor.
 
 ### Nodes required to predict the target
@@ -137,7 +137,7 @@ Units sold of a product in the next calendar month after a monthly cutoff, on a 
 ### Target nodes and split
 `Production.Product` paired with a cutoff month (entity-at-time rows). 266 products have ever been sold. The 24 monthly cutoffs from 2012-06 to 2014-05 give 4,772 rows.
 
-Split (decided 2026-12-24, to be written into the addendum): test cutoffs 2013-10 to 2014-05 = 2,128 rows (266 products x 8 months), which clears the 2,000 gate. Starting the test at 2013-09 would give 2,394 and more margin. Train and validation use the 2,644 rows before 2013-10: 132 products per cutoff from 2012-06 to 2013-05, then 262 to 266. 134 products first sell in 2013-06, so train seeds see 132 products while test seeds see 266. A minimum-history rule (for example, at least 3 months since first sale) is still to be decided before the split is fixed. The validation window inside the 2,644 rows is also still to be chosen.
+Split (frozen 2026-12-24, step 2; [decisions.md](decisions.md)): test cutoffs 2013-10 to 2014-05 = 2,128 rows (unchanged; clears the 2,000 gate). Only rows with at least 3 months since the product's first sale are kept. Train = cutoffs 2012-06 to 2013-03 (1,176 rows), validation = cutoffs 2013-04 to 2013-09 (1,056 rows). The rule removes 144 train and 268 validation rows and no test rows.
 
 ### Why it is a fair test
 - The 3-month average of units sold correlates 0.764 with the label, and last month's units correlate 0.452. Edges must add something beyond history.
@@ -168,7 +168,7 @@ Heavy tails and a strong history baseline. Reporting on the log scale with the z
 
 ## 7. Scrap check (validation only, not in the family)
 
-- **Label:** `ScrappedQty > 0` on `Production.WorkOrder`. 729 of 72,591 orders overall (1.0%); the 2014 window has 190 positives in 16,089 rows.
+- **Label:** `ScrappedQty > 0` on `Production.WorkOrder`. 729 of 72,591 orders overall (1.0%); the 2014 test window has 16,089 rows (test positives not reported).
 - **Role:** run the shuffled-edge gate on validation only. Open the test split only if it passes. Until then it is outside the Holm family.
 - **Masks if it passes:** `ScrappedQty`, `StockedQty` (equals `OrderQty - ScrappedQty`), and `ScrapReasonID` (non-null on exactly the 729 positive rows). The edge to `ScrapReason` is cut.
 - **Nodes:** the same as task D (`Product`, `WorkOrderRouting`, `Location`, plus `BillOfMaterials`). Link `TransactionHistory` only after a leak check.
@@ -188,8 +188,8 @@ Graph size after these decisions: 27 node types, 496,576 nodes, 36 relations (72
 ## 9. Open items before any lock
 
 1. Write the leak scan and run it for D, R, A and P.
-2. Build the task P split (test 2013-10 to 2014-05) and decide its minimum-history rule and validation window.
-3. Choose train/validation boundaries for D, R and A from validation-only counts.
+2. ~~Task P split, minimum-history rule and validation window~~: frozen, see [decisions.md](decisions.md).
+3. ~~Train/validation boundaries for D, R and A~~: frozen, see [decisions.md](decisions.md).
 4. Decide the neighbour-visibility rules marked "design decision" above (neighbouring work orders in D, other lines of the same purchase order in A).
 5. Write the AdventureWorks addendum, commit it, and have Murali write the lock file.
 6. Loader: where it lives and what it must handle are now in [decisions.md](decisions.md).

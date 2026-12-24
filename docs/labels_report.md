@@ -1,42 +1,42 @@
-# Label and split tables (provisional)
+# Label and split tables (frozen)
 
-Built by `scripts/build_labels.py` on 2026-12-24. No model has been run. Boundaries are provisional and are confirmed from validation-only counts before the addendum. Label files are in `data/labels/` (git-ignored) and contain only ids, seed time, label and split; no column that defines the label is included.
+Built by `scripts/build_labels.py` on 2026-12-24. No model has been run. Boundaries were frozen in step 2 from train and validation counts only ([decisions.md](decisions.md)); test boundaries did not move. Test rows are reported as counts only. Label files are in `data/labels/` (git-ignored) and contain only ids, seed time, label and split; no column that defines the label is included.
 
 ## D: work-order lateness
 
-seed = WorkOrder.StartDate. train < 2013-07-01, val 2013-07 to 2013-12, test >= 2014-01-01 (provisional)
+seed = WorkOrder.StartDate. train < 2013-07-01, val 2013-07 to 2013-12, test >= 2014-01-01 (frozen, unchanged)
 
 | split | rows | positives | rate |
 |---|---|---|---|
 | train | 39,031 | 11,561 | 0.296 |
 | val | 17,471 | 5,857 | 0.335 |
-| test | 16,089 | 5,372 | 0.334 |
+| test | 16,089 | - | not reported |
 
 ## A: purchase-line rejection
 
-seed = header OrderDate. train < 2013-06-01, val 2013-06 to 2013-12, test >= 2014-01-01 (provisional)
+seed = header OrderDate. train < 2013-09-01, val 2013-09 to 2013-12, test >= 2014-01-01 (frozen). Rule: train >= 1,500 rows and >= 150 positives in each of train and val; the 276 train+val positives cannot give 150 + 150, so the cut is the monthly boundary with train >= 1,500 rows that maximises the smaller positive count (val stays below 150)
 
 | split | rows | positives | rate |
 |---|---|---|---|
-| train | 878 | 103 | 0.117 |
-| val | 2,689 | 173 | 0.064 |
-| test | 5,278 | 287 | 0.054 |
+| train | 1,677 | 169 | 0.101 |
+| val | 1,890 | 107 | 0.057 |
+| test | 5,278 | - | not reported |
 
 ## R: customer repeat purchase (90 days)
 
-seed = (Customer, cutoff). train cutoffs monthly 2012-01 to 2013-09 (labels end before 2013-12-01), val cutoff 2013-12-01, test cutoff 2014-03-01 (provisional)
+seed = (Customer, cutoff). train cutoffs monthly 2012-01 to 2013-09 (labels end before 2013-12-01), val cutoff 2013-12-01, test cutoff 2014-03-01 (frozen, unchanged). Limitation: label shift between train and val (rates in the table below); it is reported, not corrected
 
 | split | rows | positives | rate |
 |---|---|---|---|
 | train | 85,239 | 10,030 | 0.118 |
 | val | 12,044 | 2,462 | 0.204 |
-| test | 15,128 | 3,056 | 0.202 |
+| test | 15,128 | - | not reported |
 
 Rows per cutoff (size, positives):
 
 | split | cutoff | rows | positives |
 |---|---|---|---|
-| test | 2014-03-01 | 15,128 | 3,056 |
+| test | 2014-03-01 | 15,128 | - |
 | train | 2012-01-01 | 1,406 | 188 |
 | train | 2012-02-01 | 1,600 | 188 |
 | train | 2012-03-01 | 1,782 | 151 |
@@ -62,13 +62,13 @@ Rows per cutoff (size, positives):
 
 ## P: product demand (log1p units next month)
 
-seed = (Product, month cutoff). train cutoffs 2012-06 to 2013-05, val 2013-06 to 2013-09, test 2013-10 to 2014-05; a product enters once it has any earlier sale (minimum-history rule pending; months_since_first_sale is stored)
+seed = (Product, month cutoff). train cutoffs 2012-06 to 2013-03, val 2013-04 to 2013-09, test 2013-10 to 2014-05 (frozen); only rows with months_since_first_sale >= 3 are kept
 
 | split | rows | positives | note |
 |---|---|---|---|
-| train | 1,584 | - | zero share 0.289 |
-| val | 1,060 | - | zero share 0.324 |
-| test | 2,128 | - | zero share 0.453 |
+| train | 1,176 | - | zero share 0.305 |
+| val | 1,056 | - | zero share 0.413 |
+| test | 2,128 | - | not reported |
 
-Rows with months_since_first_sale < 3: train 144, val 268, test 0
+Rows removed by the minimum-history rule (months_since_first_sale < 3): train 144, val 268, test 0
 

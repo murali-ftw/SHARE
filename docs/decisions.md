@@ -71,3 +71,24 @@ Source: read-only report on the SHARE `spatial` package, 2026-12-24.
 1. **New mask, L17.** `WorkOrderRouting.ModifiedDate` equals the masked `ActualEndDate` on 100% of 50,876 train+val routing rows. It is masked for D and C, and added to [usecase.md](usecase.md) section 3. See [leak_audit.md](leak_audit.md).
 2. **`ModifiedDate` is dropped from features in every table.** It is an audit timestamp and is never a time column. The Stage A encoder would refuse it in any case: `spatial.features.fit_table` raises on an extra datetime column. The scan showed no other `ModifiedDate` leak; this is a precaution. **Status: added by Claude during the scan, for Murali to review.**
 3. **The scan is clean after L17.** No visible column passes the thresholds on D, R, A or P.
+
+## 2026-12-24: labels frozen (step 2)
+
+All rules are mechanical and were applied to train+val rows only. No test boundary moved, and no test label statistic was looked at.
+
+1. **D: unchanged.** Train < 2013-07-01: 39,031 rows, rate 0.296. Val 2013-07 to 2013-12: 17,471 rows, 0.335. Test from 2014-01-01: 16,089 rows.
+2. **R: unchanged.** Train monthly cutoffs 2012-01 to 2013-09: 85,239 rows, 0.118. Val cutoff 2013-12-01: 12,044 rows, 0.204. Test cutoff 2014-03-01: 15,128 rows.
+   - Limitation: the label rate shifts from train to validation. This is reported, not corrected.
+3. **A: train/val cut at 2013-09-01.**
+   - The rule asks for at least 150 positives in each of train and val, and at least 1,500 train rows. The train+val rows hold only 276 positives, so 150 + 150 is impossible.
+   - Best feasible cut: among monthly boundaries with at least 1,500 train rows, the one that maximises the smaller positive count. Only 2013-09-01 qualifies.
+   - Train: 1,677 rows, 169 positives (0.101). Val 2013-09 to 2013-12: 1,890 rows, 107 positives (0.057). Test from 2014-01-01: 5,278 rows.
+   - Val has fewer than 150 positives.
+4. **P: minimum-history rule and validation window.**
+   - Keep rows with `months_since_first_sale >= 3`.
+   - Train: cutoffs 2012-06 to 2013-03, 1,176 rows, zero share 0.305.
+   - Val: cutoffs 2013-04 to 2013-09, 1,056 rows, zero share 0.413.
+   - Test: 2013-10 to 2014-05, 2,128 rows.
+   - The rule removed 144 train and 268 val rows, and no test rows.
+5. **Files rebuilt:** `data/labels/*.parquet`, [labels_report.md](labels_report.md) (which now gives test rows as counts only) and [labels.sha256](labels.sha256).
+6. **Test statistics removed from the docs:** test positives, test rates and two AUCs computed on 2014 lines were taken out of [usecase.md](usecase.md) and [models.md](models.md).
