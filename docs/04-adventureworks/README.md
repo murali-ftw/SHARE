@@ -1,14 +1,14 @@
 # Phase 04: AdventureWorks
 
-**Status:** the AdventureWorks benchmark lives on branch `comparison` of this repository, not on `testing`. Its documents there are marked as drafts with nothing locked. No AdventureWorks result is reported here.
+**Status:** the AdventureWorks benchmark code and runs live on branch `aw-comparison` of this repository, not on `testing`. `aw-comparison` was branched from `testing`. Its documents are drafts with nothing locked. No AdventureWorks result is reported here.
 
-Checked on 2026-12-24 with `git branch -a` and `git ls-remote`:
+Branch `comparison` (`origin/comparison`) holds the history of the SHARE2 data workspace: AdventureWorks import scripts, label tables and planning docs. That history is unrelated to `testing`, with root commit `a3e2643`. Do not merge it into `testing` or `aw-comparison`.
 
-| Where | Exists | Latest commit |
+| Branch | Holds | Shares history with `testing` |
 |---|---|---|
-| `origin/comparison` | yes | `a3e2643b01db4f6a1af17c9174ff3f78950ebe8f`, 2026-12-24, "AdventureWorks: docs, import scripts, label tables" |
-| local `comparison` | no | none |
+| `aw-comparison` | AW loader, tests, entry scripts, reports, draft addendum | yes (branched from `testing`) |
+| `comparison` | SHARE2 data workspace history | no (unrelated; do not merge) |
 
-To read it: `git switch comparison` creates a local branch that tracks `origin/comparison`.
+To read it: `git switch aw-comparison`.
 
 **Claim allowed now:** none.
