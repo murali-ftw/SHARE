@@ -36,3 +36,31 @@ Each step adds what was done and its numbers. Only train and validation rows are
 - **P:** the minimum-history rule removed 144 train rows, 268 val rows and 0 test rows.
 - **Test statistics removed from the docs:** test positives and rates, and two AUCs on 2014 lines, were taken out of [usecase.md](usecase.md) and [models.md](models.md).
 - **Leak scan rerun on the frozen splits:** 0 visible columns flagged.
+
+## Step 3: loader (2026-12-24, STOPPED)
+
+**Stop rule hit: the `comparison` branches have unrelated histories.**
+
+Checks:
+- `git branch -a` in SHARE shows no local `comparison` branch, only `remotes/origin/comparison`.
+- `git log --oneline -3 origin/comparison` gives `726f48e`, then `a3e2643`, the root commit.
+- SHARE2 `comparison` is that same branch plus `1fdc875` and `2737f71` (steps 1 and 2). It is the same GitHub repo, `murali-ftw/SHARE`.
+- `git merge-base testing origin/comparison` finds no merge-base. The root commits differ: `comparison` starts at `a3e2643`, `testing` at `65ef693`. The SHARE2 `comparison` branch has no merge-base with SHARE `testing` either.
+
+Nothing was created in SHARE: no branch, no worktree, no file. Steps 4 to 7 were not run.
+
+Ways forward, for Murali to choose:
+1. **Branch afresh.** Create `comparison` from `testing` (for example under a new name, or after deleting the orphan remote branch) and copy the SHARE2 files into `docs/04-adventureworks/` and `scripts/04-adventureworks/`.
+2. **Rebase.** Rebase the 4 SHARE2 commits onto `testing`.
+
+Both rewrite or replace a pushed branch, so neither was done here.
+
+Design issue found while preparing step 3; it needs a decision before the loader is written:
+- **The sampler rule.** `spatial.sampling.TemporalNeighborSampler._eligible_count` admits an edge when `max(edge time, source node time) <= t`. An edge's time is its child row's time.
+- **The effect for D and A.** With `t = seed_time - 1 s`, a seed whose own row is timed can see none of its own foreign-key parents. For D, the edge from `WorkOrder` to `Product` is timed at `StartDate`. For A, the edges from `PurchaseOrderDetail` to the header and to `Product` are timed at the header's `OrderDate`.
+- **The result.** Task A's graph arms would see no edges at all, and D would see only edges from static tables.
+- **R and P are not affected:** their target tables are static.
+- **Options:**
+  - keep "at or before" for a seed's own row;
+  - time a seed's own outgoing foreign keys at `t0`;
+  - give detail tables no time column.
