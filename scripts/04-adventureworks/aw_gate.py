@@ -41,7 +41,7 @@ PORTED = ROOT / "runs/aw/gate_ported"
 def check_record(task, out):
     """A finished record is reused only if it was fitted with this task's current setting."""
     r = json.loads(out.read_text())
-    if "settings" not in r:  # LightGBM: no graph setting
+    if "fanouts" not in r.get("settings", {}):  # LightGBM: no graph setting
         return
     f, layer = SETTING[task]
     got = (r["settings"]["fanouts"], r.get("layer_impl", "ported"))
