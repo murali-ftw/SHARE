@@ -1,4 +1,4 @@
-"""Phase 5: LightGBM baselines, validation only, seed 0. Writes reports/baselines.md and runs/phase5_baselines.json."""
+"""Phase 5: LightGBM baselines, validation only, seed 0. Writes reports/01-stage-a-rel-trial/baselines.md and runs/phase5_baselines.json."""
 import sys, time, json; sys.path.insert(0, "src")
 import numpy as np
 from spatial.data import STAGE_A_TASKS, load_dataset, load_task, seed_arrays, evaluate_split, official_metric, METRIC_DIRECTION
@@ -37,4 +37,4 @@ L += ["\n## Fixed LightGBM settings (no tuning)\n",
       "\n## Features\n",
       "- Snapshot: the `studies` row (numeric columns raw, categorical codes from the Phase 2 encoder vocabulary as LightGBM categoricals, age of the row at the seed time).",
       "- Aggregates: for each of the 10 edge types into `studies`, over neighbours eligible at the seed time (same rule as the sampler): count, and mean and std of every numeric neighbour column. One hop only. Exact (prefix sums), checked against brute force in `tests/test_baselines.py`."]
-open("reports/baselines.md", "w").write("\n".join(L) + "\n")
+open("reports/01-stage-a-rel-trial/baselines.md", "w").write("\n".join(L) + "\n")

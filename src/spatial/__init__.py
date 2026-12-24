@@ -2,7 +2,7 @@
 
 LightGBM and torch must never be loaded in the same process on this Mac: each ships its own
 OpenMP runtime, and with both loaded torch ops (deterministic mode) and LightGBM training
-segfault, in either import order (reports/feasibility.md). Graph-model fits (spatial.train)
+segfault, in either import order (reports/01-stage-a-rel-trial/feasibility.md). Graph-model fits (spatial.train)
 load torch only; baseline fits (spatial.baselines) load LightGBM only. Both check this.
 """
 import sys

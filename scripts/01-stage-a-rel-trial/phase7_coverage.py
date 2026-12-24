@@ -1,5 +1,5 @@
 """Edge-type coverage at 2, 3, 4 hops from the seed table, and edges visible per edge type at the
-validation seed times. Validation seeds only; no labels used. Writes reports/coverage.md.
+validation seed times. Validation seeds only; no labels used. Writes reports/01-stage-a-rel-trial/coverage.md.
 Depth rule (fixed before this script was run): the smallest number of hops at which every edge type
 with at least one edge visible at the validation seed time is reachable from the seed table."""
 import sys; sys.path.insert(0, "src")
@@ -66,5 +66,5 @@ for et in sorted(g.edge_types, key=lambda e: (first_hop.get(e, 9), e)):
         (f"{counts[(tn, d)][et]:.1f}" if counts[(tn, d)][et] > 0 else "-") for tn in STAGE_A_TASKS for d in (2, 3, 4)) + " |")
 L.append("| **edge types with sampled edges** | " + " | ".join(str(sum(v > 0 for v in counts[(tn, d)].values())) for tn in STAGE_A_TASKS for d in (2, 3, 4)) + " |")
 L.append("| **sampled nodes per seed** | " + " | ".join(f"{counts[(tn, d, 'nodes')]:.0f}" for tn in STAGE_A_TASKS for d in (2, 3, 4)) + " |")
-open("reports/coverage.md", "w").write("\n".join(L) + "\n")
+open("reports/01-stage-a-rel-trial/coverage.md", "w").write("\n".join(L) + "\n")
 print("depth", depth)

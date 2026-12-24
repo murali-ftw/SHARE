@@ -48,7 +48,7 @@ from .sampling import PLACEHOLDER_FANOUT, TemporalNeighborSampler, collate
 SETTINGS = dict(
     hidden=64, n_layers=2, n_bases=10,
     lr=1e-3, weight_decay=1e-4, clip=1.0, patience=4, max_epochs=50,
-    batch_size=512,  # chosen in Phase 6 (see reports/feasibility.md); frozen in the addendum
+    batch_size=512,  # chosen in Phase 6 (see reports/01-stage-a-rel-trial/feasibility.md); frozen in the addendum
     fanouts=list(PLACEHOLDER_FANOUT),  # fanout 10 per layer (frozen); one hop per layer, see depth_settings
     eval_batch_size=1024, torch_threads=8,
 )

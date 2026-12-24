@@ -42,7 +42,7 @@ print(json.dumps(dict(val=rec["val_metric"], test=rec["test_metric"], it=rec["be
                       n_val=len(z["val_pred"]), n_test=len(z["test_pred"]), same=bool(np.allclose(z["val_pred"], z["test_pred"])))))
 """
     out = run(code, tmp_path)
-    assert abs(out["val"] - 0.6576) < 5e-4 and out["it"] == 15  # Phase 5, seed 0 (reports/baselines.md)
+    assert abs(out["val"] - 0.6576) < 5e-4 and out["it"] == 15  # Phase 5, seed 0 (reports/01-stage-a-rel-trial/baselines.md)
     assert out["test"] == out["val"] and out["same"] and out["n_val"] == out["n_test"] == 960
 
 

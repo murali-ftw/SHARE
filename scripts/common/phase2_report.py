@@ -1,4 +1,4 @@
-"""Build the graph and features for the Stage A tasks; write reports/graph.md and features.md."""
+"""Build the graph and features for the Stage A tasks; write reports/common/graph.md and features.md."""
 import sys, time, resource
 sys.path.insert(0, "src")
 import numpy as np
@@ -31,7 +31,7 @@ L += [f"\nDirected edge types: {len(g.edge_types)}. Edges per direction: {sum(g.
       "Sampler: `spatial.sampling.TemporalNeighborSampler`, fanout per hop and incoming edge type, uniform without replacement (Floyd), seeded numpy Generator, disjoint tree per seed. "
       "Feasibility placeholder fanout [10, 10].\n",
       "## Tests\n", "PLACEHOLDER_TESTS\n"]
-open("reports/graph.md", "w").write("\n".join(L) + "\n")
+open("reports/common/graph.md", "w").write("\n".join(L) + "\n")
 F = ["# Feature encoder (Phase 2, 2026-12-22)\n",
      "One encoder, `spatial.features`, used unchanged by every model. Fit on train rows only: rows whose time is before val_timestamp "
      f"({ds.val_timestamp.date()}); all rows of static tables.\n",
@@ -48,5 +48,5 @@ for n in g.node_types:
     tf = feats[n]
     F.append(f"| {n} | {', '.join(tf.num_cols) or '-'} | {', '.join(f'{c} ({len(tf.vocab[c])})' for c in tf.cat_cols) or '-'} | {', '.join(tf.dropped_text) or '-'} | {', '.join(tf.dropped_empty) or '-'} |")
 F.append("\nThe same as-of rule serves the tabular baselines (Phase 5): the entity's own row with its age relative to the seed time, plus neighbour aggregates over rows with time <= t.")
-open("reports/features.md", "w").write("\n".join(F) + "\n")
+open("reports/common/features.md", "w").write("\n".join(F) + "\n")
 print(f"load {t_db:.0f}s graph {t_g:.0f}s feats {t_f:.0f}s rss {rss:.1f}GB nodes {sum(g.num_nodes.values())} ets {len(g.edge_types)}")

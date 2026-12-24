@@ -1,4 +1,4 @@
-"""Phase 6: write reports/feasibility.md from runs/feasibility, runs/g3 and runs/phase5_baselines.json.
+"""Phase 6: write reports/01-stage-a-rel-trial/feasibility.md from runs/feasibility, runs/g3 and runs/phase5_baselines.json.
 Validation numbers only. Torch-free (no model code imported)."""
 import glob, json, os, shutil, subprocess, sys
 from statistics import mean, stdev
@@ -83,7 +83,7 @@ g2 = g2_rss < 18 and g2_up <= 1.5 * 3600
 w("## Gate G2 (memory and time)\n")
 w(f"PASS needs peak RSS < 18 GB and upper-bound time per fit <= 1.5 h. Measured peak RSS {g2_rss:.2f} GB (max over the six Stage A feasibility fits); upper-bound time per fit {g2_up / 60:.1f} min (max over SHARE, RGCN, RGAT, real edges). **G2 {'PASS' if g2 else 'FAIL'}.**")
 if g3:
-    w(f"Shuffled-edge fits are slower per epoch (larger subgraphs, see reports/shuffle_visibility.md); the slowest measured G3 fit had {max(spe(r) for r in g3):.2f} s per epoch and peak RSS {max(r['peak_rss_gb'] for r in g3):.2f} GB, also inside the gate.\n")
+    w(f"Shuffled-edge fits are slower per epoch (larger subgraphs, see reports/01-stage-a-rel-trial/shuffle_visibility.md); the slowest measured G3 fit had {max(spe(r) for r in g3):.2f} s per epoch and peak RSS {max(r['peak_rss_gb'] for r in g3):.2f} GB, also inside the gate.\n")
 
 w("## Gate G3 (graph matters), validation only\n")
 w("SHARE, seeds 0, 1, 2, each in a fresh process; real vs shuffled vs no edges; plus the two Phase 5 LightGBM baselines (seed 0; LightGBM with `deterministic=True`, one fit). Spread = sample standard deviation over the 3 seeds (ddof 1).\n")
@@ -124,7 +124,7 @@ for t in STAGE_A_TASKS:
         w("  Note: (b) is met as written because the flat baseline is far from SHARE, but it is far on the better side. The rule's stated purpose (\"the graph model is not simply matched by the flat baseline\") does not cover a flat baseline that is better; this is reported, not re-ruled.")
     w(f"- **G3 on {t}: {'PASS' if gate3[t] else 'FAIL'}.**\n")
     w("What each result would mean for the study (one sentence each):")
-    w(f"- (a) {'met' if a else 'not met'}: " + ("on this task, at these settings, SHARE scores better with the real edges than with the degree-preserving shuffle; because this shuffle also changes how many neighbours are visible at the seed time (reports/shuffle_visibility.md), the gap shows that the real graph carries usable signal, but does not by itself isolate edge identity from neighbourhood size." if a else "on this task, at these settings, SHARE does not score reliably better with the real edges than with degree-preserving shuffled edges, so differences between encoders cannot be attributed to how they use edge identity."))
+    w(f"- (a) {'met' if a else 'not met'}: " + ("on this task, at these settings, SHARE scores better with the real edges than with the degree-preserving shuffle; because this shuffle also changes how many neighbours are visible at the seed time (reports/01-stage-a-rel-trial/shuffle_visibility.md), the gap shows that the real graph carries usable signal, but does not by itself isolate edge identity from neighbourhood size." if a else "on this task, at these settings, SHARE does not score reliably better with the real edges than with degree-preserving shuffled edges, so differences between encoders cannot be attributed to how they use edge identity."))
     w(f"- (b) {'met' if b else 'not met'}: " + ("the flat LightGBM + aggregates baseline is not within the seed noise of real-edge SHARE" + (", but it is better than SHARE, so the graph models are not ahead of the flat baseline here." if lgb_better else ", and is worse than SHARE.") if b else "the flat LightGBM + aggregates baseline matches real-edge SHARE within seed noise, so the graph adds nothing measurable over neighbour aggregates on this task."))
     if b and abs(gap - thr_b) < 0.25 * thr_b:
         w(f"- Margin note: (b) is met by {gap - thr_b:.4f}, less than a quarter of its threshold; the LightGBM value is one early-stopped fit on the same validation split.")
@@ -142,5 +142,5 @@ except Exception:
 w(f"- Free disk {du.free / 2**30:.0f} GiB; RAM {mem}; CPUs {os.cpu_count()}; load average {', '.join(f'{x:.2f}' for x in os.getloadavg())}.")
 w(f"- Git commit of the feasibility fits: {sorted({r['git_commit'] for r in feas.values()})}; of the G3 fits: {sorted({r['git_commit'] for r in g3})}. "
   "The six Stage A feasibility fits ran from uncommitted code (marked -dirty) that was committed as ee7d985 directly after them; the only later change before ee7d985 was the label mapping for eligibilities-adult and a loss-logging change (loss.item()).")
-open("reports/feasibility.md", "w").write("\n".join(L) + "\n")
+open("reports/01-stage-a-rel-trial/feasibility.md", "w").write("\n".join(L) + "\n")
 print("G2", g2, "G3", gate3)

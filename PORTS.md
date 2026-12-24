@@ -13,4 +13,4 @@ Notes:
 - `tshare_l2.py` is byte-identical to the Temporal-SHARE working-tree file (that file is clean against HEAD).
 - `tshare_l2.py` runs `import m5` at module level, the M5 data module of its home repo. Nothing used here touches it. `spatial.ports.load_tshare_l2()` imports the file with a stand-in `m5` module that raises if any attribute is used. The copied file is not edited.
 - `hades_graph_control.py` runs `from share import build_graph`. `spatial.ports.load_hades()` registers `hades_share.py` under the name `share` before importing it.
-- `source_tests/tshare_test_l2.py` is the source's own test script. It needs the M5 data and the rest of the Temporal-SHARE `src/`, so it was run from a scratch copy of that repo (see reports/ports.md), not from here.
+- `source_tests/tshare_test_l2.py` is the source's own test script. It needs the M5 data and the rest of the Temporal-SHARE `src/`, so it was run from a scratch copy of that repo (see reports/common/ports.md), not from here.

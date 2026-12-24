@@ -1,6 +1,6 @@
 """ONE fixed feature encoder, identical for every model (Phase 2).
 
-Rules (also written to reports/features.md):
+Rules (also written to reports/common/features.md):
 - "Train rows" of a table: rows whose time column is < val_timestamp; every row of a static table.
 - Excluded from features: primary key, foreign keys, the time column itself (it becomes the age).
 - Numeric column (int/float/bool dtype, not a key): standardised with the train-row mean and

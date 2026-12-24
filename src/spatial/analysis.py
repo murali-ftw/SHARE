@@ -1,5 +1,5 @@
 """Stage A analysis (prereg/addendum.md section 12). Turns runner records into
-reports/stageA_results.md and reports/stageA_results.json.
+reports/01-stage-a-rel-trial/stageA_results.md and reports/01-stage-a-rel-trial/stageA_results.json.
 
     .venv/bin/python -m spatial.analysis
 
@@ -312,8 +312,8 @@ def cost_rows(records: list[dict]) -> list[dict]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", default=str(REPO / "runs" / "stageA"))
-    ap.add_argument("--md", default=str(REPO / "reports" / "stageA_results.md"))
-    ap.add_argument("--json", default=str(REPO / "reports" / "stageA_results.json"))
+    ap.add_argument("--md", default=str(REPO / "reports" / "01-stage-a-rel-trial" / "stageA_results.md"))
+    ap.add_argument("--json", default=str(REPO / "reports" / "01-stage-a-rel-trial" / "stageA_results.json"))
     a = ap.parse_args(argv)
     from . import lock
     from .data import labels, load_dataset, load_task, official_metric

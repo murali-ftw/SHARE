@@ -1,6 +1,6 @@
 """Gates after the user's 2026-12-22 decisions: G2 at depth 3, G3 at depth 2 and 3 with the cohort
 shuffle as the primary shuffle and the global shuffle as a sensitivity row. Validation only.
-Writes reports/gates_depth3.md (successor to reports/feasibility.md, which stays as it is)."""
+Writes reports/01-stage-a-rel-trial/gates_depth3.md (successor to reports/01-stage-a-rel-trial/feasibility.md, which stays as it is)."""
 import glob, json, os, shutil, sys
 from statistics import mean, stdev
 
@@ -29,9 +29,9 @@ base = {(b["task"], b["baseline"]): b["val"] for b in R("runs/phase5_baselines.j
 L = []
 w = L.append
 w("# Gates at the chosen depth, with the cohort-preserving shuffle (2026-12-22)\n")
-w("Successor to `reports/feasibility.md` (depth 2, global shuffle), which is kept unchanged. Validation split only; no test label read, no test metric computed. "
+w("Successor to `reports/01-stage-a-rel-trial/feasibility.md` (depth 2, global shuffle), which is kept unchanged. Validation split only; no test label read, no test metric computed. "
   "Decisions applied (user, 2026-12-22): run on this Mac; cohort-preserving shuffle is the primary shuffle, the original (global) shuffle a sensitivity row; G3 thresholds unchanged; "
-  "depth chosen from edge-type coverage only (`reports/coverage.md`: depth 3); batch 512 and fanout 10 per layer frozen.\n")
+  "depth chosen from edge-type coverage only (`reports/01-stage-a-rel-trial/coverage.md`: depth 3); batch 512 and fanout 10 per layer frozen.\n")
 w("Cohort shuffle: within each FK, parent endpoints are permuted only among edge rows with the same edge timestamp, so every parent keeps, at every time t, the same number of incoming edges with timestamp <= t (tested on the real graph: `tests/test_leakage_real.py`, `tests/test_controls.py`). On the 200-seed leakage sample its subgraphs have exactly the real graph's size (7,081 vs 7,081 nodes for study-outcome), while 64.6% to 98.3% of endpoints change per FK.\n")
 
 # ---------------- G2
@@ -135,7 +135,7 @@ for d in (2, 3):
         w("")
 
 w("## Caveats recorded (G3 stands as written; user decision 2026-12-22)\n")
-w("1. Global shuffle (sensitivity row): it does not keep the number of neighbours visible at the seed time (on validation seeds about twice the real graph's, `reports/shuffle_visibility.md`), so real vs global shuffle mixes edge identity with neighbourhood size. The cohort shuffle keeps visible f2p degrees exactly and is the primary control.")
+w("1. Global shuffle (sensitivity row): it does not keep the number of neighbours visible at the seed time (on validation seeds about twice the real graph's, `reports/01-stage-a-rel-trial/shuffle_visibility.md`), so real vs global shuffle mixes edge identity with neighbourhood size. The cohort shuffle keeps visible f2p degrees exactly and is the primary control.")
 w("2. study-adverse: both LightGBM baselines (NMAE 0.1306 snapshot, 0.1212 with aggregates) are better than every SHARE arm on validation at both depths. Criterion (b) is met because the gap is large, but in the flat baseline's favour; the rule is not re-ruled. The addendum states that this will be reported as a result.")
 w("3. study-outcome, depth 2: criterion (b) was met by a narrow margin (0.0134 vs 0.0130) against one LightGBM fit.")
 _gpk = max(r["peak_rss_gb"] for r in g3[3] if r["mode"] == "shuffled_global")
@@ -150,5 +150,5 @@ import psutil
 vm = psutil.virtual_memory()
 w(f"Machine at report time: free disk {du.free / 2**30:.0f} GiB; RAM {vm.total / 2**30:.0f} GiB, {vm.available / 2**30:.1f} available; load {', '.join(f'{x:.2f}' for x in os.getloadavg())}. "
   f"Git commits of the fits: feasibility {sorted({r['git_commit'] for r in feas.values()})}; G3 depth 3 {sorted({r['git_commit'] for r in g3[3]})}; G3 depth 2 cohort {sorted({r['git_commit'] for r in g3[2] if r['mode'] == 'shuffled_cohort'})}.")
-open("reports/gates_depth3.md", "w").write("\n".join(L) + "\n")
+open("reports/01-stage-a-rel-trial/gates_depth3.md", "w").write("\n".join(L) + "\n")
 print("G2", g2, "G3", verdict)

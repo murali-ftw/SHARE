@@ -1,7 +1,7 @@
 #!/bin/bash
 # Phase 6 gate G3: SHARE, real / shuffled / no edges, seeds 0..2, both Stage A tasks, validation only.
 # One fresh process per fit, one fit at a time. Skips fits whose record exists (resumable).
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 mkdir -p runs/g3
 for task in study-outcome study-adverse; do
   for mode in real shuffled none; do

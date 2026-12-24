@@ -1,5 +1,5 @@
 """Neighbours visible at seed time into the seed's `studies` node, real vs shuffled graph
-(train and val seeds only). Writes reports/shuffle_visibility.md."""
+(train and val seeds only). Writes reports/01-stage-a-rel-trial/shuffle_visibility.md."""
 import sys; sys.path.insert(0, "src")
 import numpy as np
 from spatial.controls import shuffle_graph
@@ -28,5 +28,5 @@ L.append("Reading: the shuffle (as specified: per-FK permutation of parent endpo
          "but not the number of neighbours visible at a given seed time. A child row keeps its own date while moving to a random parent, so a study can receive rows dated before the seed time that belonged to other studies, including rows of tables (outcomes, outcome_analyses, reported_event_totals, drop_withdrawals) that a real study at that time does not yet have. "
          "Real and shuffled subgraphs therefore differ in size and in which tables appear, not only in which neighbours are connected. "
          "The ported Temporal-SHARE `permute_relations` has a `cohort` option (permute only within groups of rows with the same entry time) that would keep visible degrees equal at chosen snapshots; it is not used, because the prompt fixes the shuffle as above. This is reported for the user's decision.")
-open("reports/shuffle_visibility.md", "w").write("\n".join(L) + "\n")
+open("reports/01-stage-a-rel-trial/shuffle_visibility.md", "w").write("\n".join(L) + "\n")
 print("\n".join(L))

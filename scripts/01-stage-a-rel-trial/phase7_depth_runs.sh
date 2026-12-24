@@ -3,7 +3,7 @@
 #  1. G2 at depth 3: 3 epochs, seed 0, real edges (SHARE/RGCN/RGAT on both tasks; SHARE timing on site-success, eligibilities-adult)
 #  2. G3 at depth 2 with the cohort shuffle (to sit next to the original depth-2 G3)
 #  3. G3 at depth 3: real, shuffled_cohort, none; then shuffled_global (sensitivity; largest subgraphs, run last)
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 run() {  # dir task model mode seed depth [max_epochs]
   out=runs/$1/${2}_${3}_${4}_s${5}.json
   [ -f "$out" ] && { echo "skip $out"; return; }

@@ -5,7 +5,7 @@ resamples and default_rng(20261222), Holm within the task over the three primary
     .venv/bin/python -m spatial.sweep_analysis --task study-outcome     # after Part 1
     .venv/bin/python -m spatial.sweep_analysis --task study-adverse     # after Part 2
 
-Writes reports/sweep_results_<task>.md, .json and two SVG figures. Test labels are read only through
+Writes reports/02-basis-sweep/sweep_results_<task>.md, .json and two SVG figures. Test labels are read only through
 prereg/LOCK_sweep. The B = 10 arm is the 10 Stage A SHARE records of the task, matched by explicit fields
 (section 6), never by config_hash.
 """
@@ -194,7 +194,7 @@ def main(argv=None) -> int:
     ap.add_argument("--task", required=True, choices=["study-outcome", "study-adverse"])
     ap.add_argument("--runs", default=str(REPO / "runs" / "sweep"))
     ap.add_argument("--stage-a-runs", default=str(REPO / "runs" / "stageA"))
-    ap.add_argument("--reports", default=str(REPO / "reports"))
+    ap.add_argument("--reports", default=str(REPO / "reports" / "02-basis-sweep"))
     a = ap.parse_args(argv)
     from . import lock
     from .data import labels, load_dataset, load_task, official_metric
