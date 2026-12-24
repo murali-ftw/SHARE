@@ -31,9 +31,11 @@ MIN_TEST_ROWS = 2000
 # Per-task graph setting (fanout per hop, layer implementation). Stage A: [10, 10, 10]. Changed per task after the
 # timing probes (docs/04-adventureworks/fanout.md; SHARE2 docs/decisions.md, deviation 7); chosen from timing and
 # subgraph size only. "edgewise" = spatial.aw_layers (same function as the ported layer, per-edge messages).
-# D and A keep their finished gate records (fanout unchanged, fitted with the ported layer). P: fanout unchanged,
-# edge-wise layer (the ported layer swaps on P). R: no candidate within 10 h -> STOP (fanout.md); None = not run.
-SETTING = {"D": ([10, 10, 10], "ported"), "A": ([10, 10, 10], "ported"), "R": None, "P": ([10, 10, 10], "edgewise")}
+# Final setting (Murali, 2026-12-25): edge-wise layer for every task; R fanout [5, 3, 3] (12 h cap), D, A, P [10, 10, 10].
+# The earlier D and A records (ported layer) are kept in runs/aw/gate_ported/ and reported in an appendix.
+SETTING = {"D": ([10, 10, 10], "edgewise"), "A": ([10, 10, 10], "edgewise"), "R": ([5, 3, 3], "edgewise"),
+           "P": ([10, 10, 10], "edgewise")}
+PORTED = ROOT / "runs/aw/gate_ported"
 
 
 def check_record(task, out):
@@ -105,8 +107,10 @@ def report():
     ds = A.load_dataset()
     lines = ["# Admissibility gate (AdventureWorks step 5, validation only)", "",
              "Stage A G3 protocol (prereg/addendum.md; reports/01-stage-a-rel-trial/gates_depth3.md), unchanged except depth "
-             "(3, see timing.md) and the shuffle-floor exemption (see loader.md). SHARE seeds 0, 1, 2, fresh process each, "
-             "full fits (at most 50 epochs, patience 4), depth 3, fanout [10, 10, 10], batch 512. LightGBM + neighbour "
+             "(3, see timing.md), the shuffle-floor exemption (see loader.md), the edge-wise layer (spatial/aw_layers.py, "
+             "same function as the ported layer) and R's fanout [5, 3, 3] (fanout.md). SHARE seeds 0, 1, 2, fresh process "
+             "each, full fits (at most 50 epochs, patience 4), depth 3, batch 512; fanout per task: "
+             + ", ".join(f"{t} {SETTING[t][0]}" for t in ORDER) + ". LightGBM + neighbour "
              "aggregates: seed 0, one fit. SD = sample SD (ddof 1). No test label read and no test metric computed; test "
              "rows are counted only.", "",
              "PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the larger seed SD, and (b) "
@@ -117,6 +121,9 @@ def report():
         t = A.load_task(ds, task)
         metric = t.metrics[0].__name__
         sign = 1 if metric == "roc_auc" else -1
+        for m in MODES:
+            for sd in SEEDS:
+                check_record(task, rec_path(task, "share", m, sd))
         vals = {m: [json.loads(rec_path(task, "share", m, s).read_text())["val_metric"] for s in SEEDS] for m in MODES}
         ep = {m: [json.loads(rec_path(task, "share", m, s).read_text())["epochs_run"] for s in SEEDS] for m in MODES}
         sec = {m: [json.loads(rec_path(task, "share", m, s).read_text())["seconds_total"] for s in SEEDS] for m in MODES}
@@ -131,7 +138,8 @@ def report():
         usable = a_ok and b_ok and rows_ok
         better_lgbm = sign * (lg["val_metric"] - mr) > 0
         summary.append((task, metric, gap_a, thr_a, gap_b, thr_b, n_test, usable, a_ok, b_ok))
-        lines += [f"## Task {task} ({metric}, {'higher' if sign > 0 else 'lower'} is better)", "",
+        lines += [f"## Task {task} ({metric}, {'higher' if sign > 0 else 'lower'} is better; fanout {SETTING[task][0]}, "
+                  f"{SETTING[task][1]} layer)", "",
                   "| Arm | Seed 0 | Seed 1 | Seed 2 | Mean | SD | epochs run | seconds per fit |", "|---|---|---|---|---|---|---|---|"]
         for m, lab in (("real", "SHARE, real edges"), ("shuffled_cohort", "SHARE, cohort shuffle")):
             v = vals[m]
@@ -157,6 +165,19 @@ def report():
               "|---|---|---|---|---|---|"]
     lines += [f"| {t} | {m} | {ga:+.4f} vs {ta:.4f} | {gb:.4f} vs {tb:.4f} | {n:,} | {'usable' if u else 'no usable signal'} |"
               for t, m, ga, ta, gb, tb, n, u, _, _ in summary]
+    lines += ["", "## Appendix: earlier D and A gate fits with the ported layer (superseded, not used)", "",
+              "Fitted before the edge-wise layer (fanout [10, 10, 10], same protocol). Kept for the record; the gate "
+              "verdicts above use only the edge-wise fits.", "",
+              "| task | arm | seed 0 | seed 1 | seed 2 | mean | SD | epochs run |", "|---|---|---|---|---|---|---|---|"]
+    for task in ("D", "A"):
+        for m in MODES:
+            ps = [PORTED / f"{task}_share_{m}_s{sd}.json" for sd in SEEDS]
+            if not all(p.exists() for p in ps):
+                continue
+            rr = [json.loads(p.read_text()) for p in ps]
+            v = [r["val_metric"] for r in rr]
+            lines.append(f"| {task} | {m} | {v[0]:.4f} | {v[1]:.4f} | {v[2]:.4f} | {np.mean(v):.4f} | "
+                         f"{np.std(v, ddof=1):.4f} | {', '.join(str(r['epochs_run']) for r in rr)} |")
     txt = "\n".join(lines) + "\n"
     (ROOT / "docs/04-adventureworks/gates.md").write_text(txt)
     print(txt)
