@@ -12,3 +12,11 @@ Branch `comparison` (`origin/comparison`) holds the history of the SHARE2 data w
 To read it: `git switch aw-comparison`.
 
 **Claim allowed now:** none.
+
+## Documents in this folder (on `aw-comparison`)
+
+Written here: `loader.md` (step 3), `coverage.md` and `timing.md` (step 4), `fanout.md` (speed diagnosis and fanout probes), `gates.md` (step 5), `deltas.md` (step 6). The draft addendum is `prereg/addendum_aw_DRAFT.md`.
+
+Copied from the SHARE2 workspace (`docs/`, commit `ded63b6`, 2026-12-25), unchanged: `usecase.md`, `dataset.md`, `models.md`, `decisions.md`, `leak_audit.md`, `labels_report.md`, `labels.sha256`, `progress.md`. Links in them to SHARE2 paths outside `docs/` (for example `scripts/leak_scan.py`, `data/labels/`) refer to the SHARE2 workspace, not this repository. SHARE2 remains the source; later SHARE2 edits are not reflected here.
+
+Gate outcome (validation only): only task A is usable; D, R and P are "no usable signal" and leave the plan.
