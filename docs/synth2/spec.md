@@ -28,15 +28,15 @@ Extra per-generator-seed draws (after all planted-style draws): relevance vector
 
 s_r as in planted (equal term variance over train rows). Then y_sig is divided by its SD over the train seed times; noise N(0, (1 - RHO)/RHO), RHO = 0.5, so the oracle explains half the variance. Constants beta, 0.45, K = 2, RHO are fixed in the addendum before any test number and never tuned to results.
 
-## Arms (9) and seeds
+## Arms (10) and seeds
 
-SHARE real / cohort-shuffled / no edges, RGCN, RGAT, GAT, GraphSAGE, LightGBM snapshot, LightGBM snapshot + aggregates. Same settings as planted (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW 1e-3, wd 1e-4, clip 1.0, patience 4, max 50 epochs, L1, fresh process per fit). Generator seeds 0-9 x model seeds 0-1. 7 x 9 x 10 x 2 = **1,260 fits**. Fallback if time runs short: generator seeds 0-4 (630 fits); decided before the main run, never after a test number.
+SHARE real / cohort-shuffled / no edges, RGCN, RGAT, GAT, GraphSAGE, LightGBM snapshot, LightGBM snapshot + mean aggregates, **LightGBM snapshot + rich aggregates** (decided 2026-12-26): per relation, count, mean, SD, max and min of each row feature, so a tabular model can approximate top-k and junk rules. CPU-cheap; answers the reviewer who says a tree model with a max feature solves the needle. Same settings as planted (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW 1e-3, wd 1e-4, clip 1.0, patience 4, max 50 epochs, L1, fresh process per fit). Generator seeds 0-9 x model seeds 0-1. 7 x 10 x 10 x 2 = **1,400 fits** (1,260 graph-model-side arms plus 140 more tabular fits, minutes). Fallback if time runs short: generator seeds 0-4 (700 fits); decided before the main run, never after a test number.
 
 ## Gates (validation only, before any test label; generator seed 0, model seeds 0-1)
 
 As planted G1-G7: (1) oracle (y_sig) beats mean-pred; (2) SHARE no edges and LightGBM own-feature equal mean-pred (no node identity leak); (3) SHARE real beats cohort-shuffled; (4) smallest detectable difference below delta. A cell that fails is dropped and reported with its numbers. Never re-tuned (beta, thresholds, K are not touched after the gate). delta per signal cell = 0.10 x (SHARE no-edge - oracle); null uses the smallest signal delta.
 
-Known limit to state in the report: in C1 and C4 a tabular model with max or top-k aggregates could solve the rule. The pre-registered tabular arm uses means only. Whether to add a richer tabular arm is the owner's call (open).
+Known limit to state in the report: in C1 and C4 a tabular model with max or top-k aggregates could solve the rule. The rich-aggregate arm (max, min, SD, count per relation) is included for that reason; it still cannot rank rows by the shared relevance vector, so it can only approximate C1 and C4.
 
 ## Predictions (both directions, fixed before test numbers)
 
@@ -45,7 +45,7 @@ Known limit to state in the report: in C1 and C4 a tabular model with max or top
 - C1, C2, C4u: SHARE and RGAT beat RGCN; GAT and GraphSAGE fail (shared map hides relations). Opposite: if RGCN ties, attention is not what helps here.
 - C4h: SHARE >= RGAT, with a larger gap than in C4u (thin relations starve RGAT's per-relation attention vectors). Opposite: RGAT >= SHARE.
 - N: all arms equivalent to no edges.
-- LightGBM + aggregates: expected to fail C1, C2 and C4; competitive in R0.
+- LightGBM + mean aggregates: expected to fail C1, C2 and C4; competitive in R0. Rich aggregates: expected to recover part of C1 and C2 (max and SD carry some of the needle and junk structure); no direction claimed for SHARE against it, and a tie or loss is reported as is.
 - "A SHARE use" = SHARE beats RGCN in a cell, Holm p < 0.05, margin beyond delta. If no cell qualifies, the report says SHARE has no use in these regimes.
 
 ## Analysis (as planted)
