@@ -104,7 +104,7 @@ Numbers and intervals are in [stageA_results.md](../reports/01-stage-a-rel-trial
 | 01 Stage A | Per-task statements that repeat a label. SHARE and RGAT are equivalent within δ on each task. [tested] Which nodes are linked matters to SHARE on both tasks. [tested] LightGBM with aggregates beats SHARE on study-adverse. [tested] | An advantage for SHARE over any encoder. That SHARE and RGCN are the same. Anything beyond these two tasks |
 | 02 Basis sweep | On study-outcome, B = 10 costs no accuracy beyond ±δ against free weights, with 64% fewer graph-layer parameters. [tested] | A statement about sharing on study-adverse, or about rel-trial as a whole, because the two tasks have different labels ([addendum_sweep.md](../prereg/addendum_sweep.md) §10) |
 | 03 Planted control | None. Not locked, no test result | Any |
-| 04 AdventureWorks | None from this branch. See branch `comparison` | Any |
+| 04 AdventureWorks | None. Draft addendum, not locked, no test result | Any |
 | 05 Not run | None | Any |
 
 **Standing limits.**

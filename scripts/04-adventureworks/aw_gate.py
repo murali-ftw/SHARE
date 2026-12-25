@@ -7,7 +7,9 @@
 - PASS if (a) the real-edge mean beats the cohort-shuffle mean in the metric's good direction by more than
   2 x the larger of the two seed SDs (sample SD, ddof 1), and (b) LightGBM + aggregates is not within
   2 x the real-edge seed SD of the real-edge SHARE mean. Plus the 2,000-row minimum on the test split
-  (row count only, docs/usecase.md section 2). A task that fails is "no usable signal" and leaves the plan.
+  (row count only, docs/usecase.md section 2). A task that fails leaves the plan. Its label says which criterion
+  failed (verdict()): (a) failing means seed noise exceeds the gap (inconclusive, not evidence of no signal); (a) met
+  but (b) failing means the flat baseline ties SHARE. Labels only; the rule is unchanged.
 
     PYTHONPATH=src .venv/bin/python scripts/04-adventureworks/aw_gate.py run      # resumable: existing records are skipped
     PYTHONPATH=src .venv/bin/python scripts/04-adventureworks/aw_gate.py report   # writes docs/04-adventureworks/gates.md
@@ -100,6 +102,19 @@ def cohort_table(g, A):
     return rows
 
 
+def verdict(usable, a_ok, b_ok, gap_a, gap_b, metric):
+    """Label for the gate outcome. Wording only; PASS = a_ok and b_ok and enough test rows (unchanged)."""
+    if usable:
+        return "usable"
+    if not a_ok:
+        return "gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal)"
+    if not b_ok:
+        unit = " AUC" if metric == "roc_auc" else ""
+        return (f"gate not passed: criterion (b) fails, flat baseline ties SHARE ({gap_b:.4f} apart); "
+                f"real-vs-shuffle gap {gap_a:+.4f}{unit}")
+    return "gate not passed: fewer than 2,000 test rows"
+
+
 def report():
     sys.path.insert(0, str(ROOT / "src"))
     from spatial import aw_data as A
@@ -115,8 +130,10 @@ def report():
              "rows are counted only.", "",
              "PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the larger seed SD, and (b) "
              "|LightGBM+agg - real| > 2 x the real-edge seed SD, and the test split has >= 2,000 rows. Otherwise the task "
-             "is 'no usable signal' and leaves the plan.", ""]
-    summary = []
+             "leaves the plan. Labels: criterion (a) failing = seed noise exceeds the gap (inconclusive, not evidence of no "
+             "signal); (a) met but (b) failing = the flat baseline ties SHARE. Criterion (b) is Stage A's G3 rule; on D it is "
+             "the criterion that excluded the task.", ""]
+    summary, per_seed = [], []
     for task in ORDER:
         t = A.load_task(ds, task)
         metric = t.metrics[0].__name__
@@ -137,7 +154,9 @@ def report():
         a_ok, b_ok, rows_ok = gap_a > thr_a, gap_b > thr_b, n_test >= MIN_TEST_ROWS
         usable = a_ok and b_ok and rows_ok
         better_lgbm = sign * (lg["val_metric"] - mr) > 0
-        summary.append((task, metric, gap_a, thr_a, gap_b, thr_b, n_test, usable, a_ok, b_ok))
+        label = verdict(usable, a_ok, b_ok, gap_a, gap_b, metric)
+        summary.append((task, metric, gap_a, thr_a, gap_b, thr_b, n_test, label, a_ok, b_ok))
+        per_seed.append((task, metric, [sign * (r - c) for r, c in zip(vals["real"], vals["shuffled_cohort"])]))
         lines += [f"## Task {task} ({metric}, {'higher' if sign > 0 else 'lower'} is better; fanout {SETTING[task][0]}, "
                   f"{SETTING[task][1]} layer)", "",
                   "| Arm | Seed 0 | Seed 1 | Seed 2 | Mean | SD | epochs run | seconds per fit |", "|---|---|---|---|---|---|---|---|"]
@@ -152,7 +171,7 @@ def report():
                   f"LightGBM + aggregates is {'better' if better_lgbm else 'worse'} than real-edge SHARE.",
                   f"- Test rows: {n_test:,} (minimum 2,000): {'met' if rows_ok else 'NOT met'}.",
                   f"- Peak RSS over the six SHARE fits: {rss:.2f} GB.",
-                  f"- **{'USABLE' if usable else 'no usable signal'}.**", ""]
+                  f"- **{'USABLE' if usable else label}.**", ""]
     g = build_graph(A.get_database())
     rows = cohort_table(g, A)
     lines += ["## Cohort sizes per shuffled relation (cohort shuffle, run seed 0)", "",
@@ -163,8 +182,12 @@ def report():
     lines += [f"| {r[0]} | {r[1]:,} | {r[2]:,} | {r[3]:,} | {r[4]:,} | {r[5]:,} | {r[6]:.1f} | {'yes' if r[7] else ''} | {r[8]} |" for r in rows]
     lines += ["", "## Summary", "", "| task | metric | (a) gap vs 2 x larger SD | (b) gap vs 2 x real SD | test rows | verdict |",
               "|---|---|---|---|---|---|"]
-    lines += [f"| {t} | {m} | {ga:+.4f} vs {ta:.4f} | {gb:.4f} vs {tb:.4f} | {n:,} | {'usable' if u else 'no usable signal'} |"
+    lines += [f"| {t} | {m} | {ga:+.4f} vs {ta:.4f} | {gb:.4f} vs {tb:.4f} | {n:,} | {u} |"
               for t, m, ga, ta, gb, tb, n, u, _, _ in summary]
+    lines += ["", "## Per-seed real minus cohort shuffle (descriptive, not used for any verdict)", "",
+              "Same seed paired, in the metric's good direction (positive = real edges better; for NMAE, shuffle - real).", "",
+              "| task | metric | seed 0 | seed 1 | seed 2 | mean |", "|---|---|---|---|---|---|"]
+    lines += [f"| {t} | {m} | {d[0]:+.4f} | {d[1]:+.4f} | {d[2]:+.4f} | {np.mean(d):+.4f} |" for t, m, d in per_seed]
     lines += ["", "## Appendix: earlier D and A gate fits with the ported layer (superseded, not used)", "",
               "Fitted before the edge-wise layer (fanout [10, 10, 10], same protocol). Kept for the record; the gate "
               "verdicts above use only the edge-wise fits.", "",

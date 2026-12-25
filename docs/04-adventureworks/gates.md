@@ -2,7 +2,7 @@
 
 Stage A G3 protocol (prereg/addendum.md; reports/01-stage-a-rel-trial/gates_depth3.md), unchanged except depth (3, see timing.md), the shuffle-floor exemption (see loader.md), the edge-wise layer (spatial/aw_layers.py, same function as the ported layer) and R's fanout [5, 3, 3] (fanout.md). SHARE seeds 0, 1, 2, fresh process each, full fits (at most 50 epochs, patience 4), depth 3, batch 512; fanout per task: A [10, 10, 10], D [10, 10, 10], R [5, 3, 3], P [10, 10, 10]. LightGBM + neighbour aggregates: seed 0, one fit. SD = sample SD (ddof 1). No test label read and no test metric computed; test rows are counted only.
 
-PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the larger seed SD, and (b) |LightGBM+agg - real| > 2 x the real-edge seed SD, and the test split has >= 2,000 rows. Otherwise the task is 'no usable signal' and leaves the plan.
+PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the larger seed SD, and (b) |LightGBM+agg - real| > 2 x the real-edge seed SD, and the test split has >= 2,000 rows. Otherwise the task leaves the plan. Labels: criterion (a) failing = seed noise exceeds the gap (inconclusive, not evidence of no signal); (a) met but (b) failing = the flat baseline ties SHARE. Criterion (b) is Stage A's G3 rule; on D it is the criterion that excluded the task.
 
 ## Task A (roc_auc, higher is better; fanout [10, 10, 10], edgewise layer)
 
@@ -30,7 +30,7 @@ PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the lar
 - (b) |LightGBM+agg - real| = 0.0002 vs threshold 0.0026: NOT met. LightGBM + aggregates is better than real-edge SHARE.
 - Test rows: 16,089 (minimum 2,000): met.
 - Peak RSS over the six SHARE fits: 2.44 GB.
-- **no usable signal.**
+- **gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart); real-vs-shuffle gap +0.0028 AUC.**
 
 ## Task R (roc_auc, higher is better; fanout [5, 3, 3], edgewise layer)
 
@@ -44,7 +44,7 @@ PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the lar
 - (b) |LightGBM+agg - real| = 0.0258 vs threshold 0.1257: NOT met. LightGBM + aggregates is worse than real-edge SHARE.
 - Test rows: 15,128 (minimum 2,000): met.
 - Peak RSS over the six SHARE fits: 1.91 GB.
-- **no usable signal.**
+- **gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal).**
 
 ## Task P (nmae, lower is better; fanout [10, 10, 10], edgewise layer)
 
@@ -58,7 +58,7 @@ PASS if (a) real - cohort shuffle (in the metric's good direction) > 2 x the lar
 - (b) |LightGBM+agg - real| = 0.0506 vs threshold 0.0892: NOT met. LightGBM + aggregates is better than real-edge SHARE.
 - Test rows: 2,128 (minimum 2,000): met.
 - Peak RSS over the six SHARE fits: 11.90 GB.
-- **no usable signal.**
+- **gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal).**
 
 ## Cohort sizes per shuffled relation (cohort shuffle, run seed 0)
 
@@ -108,9 +108,20 @@ A cohort is the set of edge rows of one relation with the same edge timestamp; p
 | task | metric | (a) gap vs 2 x larger SD | (b) gap vs 2 x real SD | test rows | verdict |
 |---|---|---|---|---|---|
 | A | roc_auc | +0.0239 vs 0.0133 | 0.0132 vs 0.0040 | 5,278 | usable |
-| D | roc_auc | +0.0028 vs 0.0026 | 0.0002 vs 0.0026 | 16,089 | no usable signal |
-| R | roc_auc | +0.0229 vs 0.1257 | 0.0258 vs 0.1257 | 15,128 | no usable signal |
-| P | nmae | +0.0571 vs 0.1660 | 0.0506 vs 0.0892 | 2,128 | no usable signal |
+| D | roc_auc | +0.0028 vs 0.0026 | 0.0002 vs 0.0026 | 16,089 | gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart); real-vs-shuffle gap +0.0028 AUC |
+| R | roc_auc | +0.0229 vs 0.1257 | 0.0258 vs 0.1257 | 15,128 | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| P | nmae | +0.0571 vs 0.1660 | 0.0506 vs 0.0892 | 2,128 | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+
+## Per-seed real minus cohort shuffle (descriptive, not used for any verdict)
+
+Same seed paired, in the metric's good direction (positive = real edges better; for NMAE, shuffle - real).
+
+| task | metric | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|---|
+| A | roc_auc | +0.0237 | +0.0311 | +0.0170 | +0.0239 |
+| D | roc_auc | +0.0017 | +0.0026 | +0.0039 | +0.0028 |
+| R | roc_auc | -0.0180 | +0.0493 | +0.0375 | +0.0229 |
+| P | nmae | +0.1609 | +0.0133 | -0.0028 | +0.0571 |
 
 ## Appendix: earlier D and A gate fits with the ported layer (superseded, not used)
 

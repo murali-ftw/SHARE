@@ -28,7 +28,7 @@ These results cover one database and two tasks. Full numbers are on the [Stage A
 | 01 Stage A on rel-trial | finished, locked | [docs](docs/01-stage-a-rel-trial/README.md) |
 | 02 Basis-count sweep | finished, locked | [docs](docs/02-basis-sweep/README.md) |
 | 03 Planted-graph control | not locked | [docs](docs/03-planted-control/README.md) |
-| 04 AdventureWorks | on branch `comparison` | [docs](docs/04-adventureworks/README.md) |
+| 04 AdventureWorks | on `testing`; draft addendum, not locked | [docs](docs/04-adventureworks/README.md) |
 | 05 Not run | stopped before any fit | [docs](docs/05-not-run/README.md) |
 
 ## Reference

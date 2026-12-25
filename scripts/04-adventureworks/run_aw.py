@@ -9,13 +9,16 @@ spatial.runner.preflight with the AW lock (spatial.aw_data.AW_LOCK), the same ru
   1. the first token of prereg/LOCK_aw is the sha256 of the committed, unchanged prereg/addendum_aw.md
      (Stage A's prereg/LOCK and the sweep's prereg/LOCK_sweep do NOT satisfy it);
   2. `git status --porcelain` is empty;
-  3. the addendum's `Code commit:` Y is an ancestor of HEAD, and `git diff --name-only Y..HEAD` lists only prereg/.
+  3. the addendum's `Code commit:` Y is an ancestor of HEAD, and `git diff --name-only Y..HEAD` lists only prereg/;
+  4. every file pinned in docs/04-adventureworks/data.sha256 (the .bak, every parquet under
+     $SHARE2_DATA/adventureworks_bak incl. _foreign_keys.parquet, the label parquets) has its pinned sha256, and no
+     unlisted parquet is present there (spatial.aw_pin.check; bytes only, nothing parsed).
 The test split is opened only through the AW lock: graph fits call spatial.train.fit with test_lock=AW_LOCK
 (train.TEST_LOCKS is set to (AW_LOCK,) in the fit process; train.py is not edited), LightGBM fits call
 aw_lgbm.fit(with_test=True), which checks AW_LOCK before reading data; the AW task object itself refuses test
 reads without it (aw_data.AWTask).
 
-Tasks: only those that passed the admissibility gate (TASK_ORDER; now A). D, R and P failed it and are refused.
+Tasks: only those that passed the admissibility gate (TASK_ORDER; now A). D, R and P did not pass it and are refused.
 
 Design per task (docs/models.md sections 1, 7): 7 graph configurations x seeds 0-9 (SHARE, RGCN, RGAT, GAT,
 GraphSAGE on real edges; SHARE cohort shuffle; SHARE no edges) + SHARE global shuffle seeds 0-4 = 75 graph fits;
@@ -43,16 +46,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from spatial import aw_data  # noqa: E402  (no torch)
+from spatial import aw_data, aw_pin  # noqa: E402  (no torch)
 from spatial.runner import RunRefused, preflight  # noqa: E402
 
 OUT = ROOT / "runs" / "aw" / "main"
 # Admissibility gate (docs/04-adventureworks/gates.md, validation only): only A is usable. A task that fails the gate
 # leaves the plan and no test number is opened for it (docs/usecase.md section 2), so the runner refuses it.
 TASK_ORDER = ("A",)
-EXCLUDED = {"D": "gate (b) not met: |LightGBM+agg - real| 0.0002 <= 2 x SD 0.0026",
-            "R": "gate (a) and (b) not met: real - shuffle 0.0229 <= 2 x SD 0.1257",
-            "P": "gate (a) and (b) not met: real - shuffle 0.0571 <= 2 x SD 0.1660"}
+EXCLUDED = {"D": "gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart; 2 x SD 0.0026); "
+                 "real-vs-shuffle gap +0.0028 AUC",
+            "R": "gate not passed: seed noise exceeds the gap (real - shuffle 0.0229 <= 2 x SD 0.1257; inconclusive, "
+                 "not evidence of no signal)",
+            "P": "gate not passed: seed noise exceeds the gap (real - shuffle 0.0571 <= 2 x SD 0.1660; inconclusive, "
+                 "not evidence of no signal)"}
 DEPTH = 3
 FANOUT = {"D": [10, 10, 10], "A": [10, 10, 10], "R": [5, 3, 3], "P": [10, 10, 10]}  # decisions 2026-12-25
 LAYER = "edgewise"
@@ -89,7 +95,7 @@ def parse_tasks(s: str | None) -> list[str]:
     out = [x.strip().upper() for x in s.split(",") if x.strip()]
     gone = [x for x in out if x in EXCLUDED]
     if gone:
-        raise SystemExit("no usable signal, not in the plan: " + "; ".join(f"{x}: {EXCLUDED[x]}" for x in gone))
+        raise SystemExit("not in the plan (admissibility gate): " + "; ".join(f"{x}: {EXCLUDED[x]}" for x in gone))
     bad = [x for x in out if x not in TASK_ORDER]
     if bad or not out or len(set(out)) != len(out):
         raise SystemExit(f"--tasks must be a comma list of distinct tasks from {','.join(TASK_ORDER)}; got {s!r}")
@@ -122,8 +128,17 @@ def free_disk_gb(path: Path) -> float:
 
 
 # ---- one fit, in its own process ----
+def check_data(root: Path | None = None, manifest: Path = aw_pin.MANIFEST) -> int:
+    """Start rule 4: refuse unless the AW inputs match docs/04-adventureworks/data.sha256."""
+    try:
+        return aw_pin.check(root, manifest)
+    except aw_pin.DataMismatch as e:
+        raise RunRefused(str(e)) from None
+
+
 def fit_one(f: dict, out: Path) -> None:
     pre = preflight(ROOT, spec=aw_data.AW_LOCK)  # again, before any data is read
+    check_data()
     pred = out.with_suffix(".npz")
     if f["kind"] == "lgbm":
         spec = importlib.util.spec_from_file_location("aw_lgbm", ROOT / "scripts/04-adventureworks/aw_lgbm.py")
@@ -155,12 +170,13 @@ def fit_one(f: dict, out: Path) -> None:
 def run(tasks: list[str]) -> int:
     try:
         pre = preflight(ROOT, spec=aw_data.AW_LOCK)
+        n_pinned = check_data()
     except (RunRefused, PermissionError) as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return EXIT_REFUSED
     OUT.mkdir(parents=True, exist_ok=True)
     print(f"start: HEAD {pre['git_commit']}, Y {pre['code_commit']}, addendum {pre['addendum_sha256'][:12]}, "
-          f"tasks {','.join(tasks)}", flush=True)
+          f"tasks {','.join(tasks)}, data {n_pinned} files match data.sha256", flush=True)
     for f in design(tasks):
         out = OUT / f"{key(f)}.json"
         if out.exists():

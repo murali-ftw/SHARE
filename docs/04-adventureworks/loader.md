@@ -1,6 +1,6 @@
 # AdventureWorks loader (`src/spatial/aw_data.py`)
 
-Status: written 2026-12-24 on branch `aw-comparison`. It uses validation and training data only: no test label is read, and the test split is locked behind `prereg/addendum_aw.md` + `prereg/LOCK_aw`, neither of which exists. No file of the Stage A package (`spatial.data`, `train`, `runner`, `analysis`) is edited.
+Status: written 2026-12-24 (then on branch `aw-comparison`, since merged into `testing`). It uses validation and training data only: no test label is read, and the test split is locked behind `prereg/addendum_aw.md` + `prereg/LOCK_aw`, neither of which exists. No file of the Stage A package (`spatial.data`, `train`, `runner`, `analysis`) is edited.
 
 ## How it plugs in
 

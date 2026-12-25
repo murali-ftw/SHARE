@@ -27,7 +27,7 @@ Further decisions:
 9. **(Superseded 2026-12-24, change B below.)** **Visibility is strictly before.** A row or edge is visible to a seed only if its time is earlier than the seed time. To build this, the sampler is given `seed_time - 1 second`, since the Stage A sampler is "at or before".
 10. **Scrap check C** is validation-only and outside the Holm family.
 11. **Where the AdventureWorks code goes:**
-    - (Superseded 2026-12-24, change A below: branch `aw-comparison`.) Branch `comparison` of the SHARE repo, branched from `testing` after the restructure.
+    - (Superseded 2026-12-24 by change A, then by decision 15: code on `testing`.) Branch `comparison` of the SHARE repo, branched from `testing` after the restructure.
     - Its own pinned code commit and its own start rule.
     - The locked Stage A files stay untouched.
     - The loader is injected by monkeypatching `data.load_dataset` and `data.load_task`.
@@ -99,8 +99,8 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
    - `origin/comparison` is left untouched, and nothing is force-pushed.
    - In SHARE, `aw-comparison` was created from `testing` (`eacbe60`), in the worktree `/Users/muralik/Documents/Programs/SHARE-worktrees/aw-comparison`.
    - Before that, on `testing`, only `docs/04-adventureworks/README.md` was changed: commit `eacbe60`, "docs: point AW to aw-comparison". It says code and runs live on `aw-comparison`, and that `comparison` holds the SHARE2 workspace history (unrelated; do not merge).
-   - Every step and doc now says `aw-comparison`.
-   - Not changed, because the instruction allowed one file only: SHARE `README.md` line 31 and `docs/README.md` line 23 on `testing` still say "on branch `comparison`".
+   - Every step and doc then said `aw-comparison` (superseded by decision 15: AW now lives on `testing`).
+   - Not changed then, because the instruction allowed one file only: SHARE `README.md` line 31 and `docs/README.md` line 23 (fixed under decision 15).
 2. **B. Visibility rule.** This replaces `seed_time - 1 second` for every task.
    - The stand-in Task has `visibility_offset_s`: R and P = −1 (strict, cutoff-seeded); D and A = 0 (at or before the seed's own event time, as in Stage A, so a seed sees its own edges).
    - The label tables' `seed_time` values are unchanged.
@@ -108,7 +108,7 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
    - Tests check that no label-bearing column of D or A reaches any feature or edge, that every D and A seed sees its own parent edges, and that R and P see nothing dated at or after the cutoff.
    - `usecase.md` section 2, `models.md` sections 2, 8 and 9, and `dataset.md` section 3 were updated.
 3. **C. Disclosure section** in the draft addendum (step 7).
-4. **Loader decisions (step 3).** Details are in `docs/04-adventureworks/loader.md` on `aw-comparison`.
+4. **Loader decisions (step 3).** Details are in `docs/04-adventureworks/loader.md`.
    - **One database for all four tasks.** It drops the union of every task's masks.
    - **Extra datetime columns are dropped.** Every datetime column that is not a table's time column is removed, because the Stage A encoder refuses extra datetime columns. This also covers the `SellStartDate`/`SellEndDate` and offer `EndDate` rules.
    - **Also dropped:** non-key id columns, and all-null or constant columns.
@@ -126,9 +126,9 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
    - Stage A section 16 freezes depth 3 for Stage B, and `models.md` says a deeper rule depth is a deviation that needs the addendum.
    - Timing and gate fits therefore use depth 3 (`docs/04-adventureworks/coverage.md`).
 
-## 2026-12-25: speed diagnosis and fanout probes (Murali's instruction; `aw-comparison` commit `fed833c`)
+## 2026-12-25: speed diagnosis and fanout probes (Murali's instruction; commit `fed833c`, now on `testing`)
 
-7. **Cause of the slow fits: the ported layer, not sampling.** The ported SHARE/RGCN/RGAT forward computes `einsum("nd,rde->rne")` for every one of the 72 directed edge types and every sampled node. On P ([10, 10, 10], about 2,150 nodes per seed, 1.1M per batch) that is about 23 GB per layer: swap grew 8.7 GB, memory pressure reached critical, 116 s per batch (forward 48 s, backward 68 s, sampling under 0.1 s). Sampling plus collate is 0-2% of batch time on every task. Full table: `docs/04-adventureworks/fanout.md` on `aw-comparison`.
+7. **Cause of the slow fits: the ported layer, not sampling.** The ported SHARE/RGCN/RGAT forward computes `einsum("nd,rde->rne")` for every one of the 72 directed edge types and every sampled node. On P ([10, 10, 10], about 2,150 nodes per seed, 1.1M per batch) that is about 23 GB per layer: swap grew 8.7 GB, memory pressure reached critical, 116 s per batch (forward 48 s, backward 68 s, sampling under 0.1 s). Sampling plus collate is 0-2% of batch time on every task. Full table: `docs/04-adventureworks/fanout.md`.
 8. **Fix, new module `src/spatial/aw_layers.py` (the ported file is not edited).** Messages are computed per edge for its own relation only. Same parameters, initialisation and function; tests show equal outputs and gradients up to float rounding. Speed-up per batch at [10, 10, 10]: P 39x (2.98 s), R 3.7x, D 3.5x, A 2.8x. Used for every new AW graph fit (from the R/P gate on). D's and A's finished gate records were fitted with the ported layer and are kept (fanout unchanged). **For Murali to confirm.**
 9. **Fanout rule (deviation from Stage A's [10, 10, 10], for Murali to confirm):** per task, the candidate among [10,10,10], [10,5,5], [5,5,5], [10,5,3], [5,3,3] with the most sampled nodes per seed whose projected 75-graph-fit time is at most 10 h; same fanout for every arm; depth 3; timing and subgraph size only. Typical epochs from the finished gate fits (epoch counts only): D 12.3, A 15.8, R 18.0 (one fit), P 14.4 (pooled; no P fit had finished).
    - D: [10, 10, 10], 2.8 h. A: [10, 10, 10], 0.2 h. P: [10, 10, 10], 3.0 h. Unchanged from Stage A.
@@ -146,5 +146,11 @@ All rules are mechanical and were applied to train+val rows only. No test bounda
 
 ## 2026-12-25: gate outcome (step 5, validation only)
 
-13. **Only task A passes the gate.** D, R and P are "no usable signal" and leave the plan; no test number is opened for them (usecase.md section 2). `run_aw.py` runs A only and refuses D, R and P. Details: `docs/04-adventureworks/gates.md` on `aw-comparison`.
+13. **Only task A passes the gate.** D, R and P did not pass and leave the plan (labels relabelled under decision 16); no test number is opened for them (usecase.md section 2). `run_aw.py` runs A only and refuses D, R and P. Details: `docs/04-adventureworks/gates.md`.
 14. **Layer equivalence in practice.** A's edge-wise gate fits reproduce the ported-layer fits exactly (every seed, to 4 decimals). D's do not (real mean 0.8079 vs 0.8076): the same function with different float summation order gives slightly different training paths over 77 batches per epoch. The ported records are in the gates.md appendix and are not used.
+
+## 2026-12-25: location, gate labels, data pin, analysis (Murali)
+
+15. **Location.** AW code, docs and addendum live on `testing` (`src/spatial/aw_*.py`, `scripts/04-adventureworks/`, `docs/04-adventureworks/`, `prereg/addendum_aw*`); `origin/comparison` is the unrelated SHARE2 data-workspace history. The `aw-comparison` branch and worktree were merged into `testing` and no longer exist. Root `README.md`, `docs/README.md`, `docs/00-overview/README.md`, `docs/usecase.md`, this folder's README and the draft addendum were updated.
+16. **Gate verdict labels (wording only; no rule or number changed).** D: "gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart); real-vs-shuffle gap +0.0028 AUC". R and P: "gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal)". Criterion (b) is Stage A's G3 rule; on D it is the criterion that excluded the task. `gates.md` adds a per-seed real-minus-shuffle table, descriptive only.
+17. **Lock task A only.** The data are pinned in `data.sha256` (the .bak, 72 parquets under `adventureworks_bak/`, the 4 label parquets); `run_aw.py` refuses to start if any hash differs. The section 9 analysis is `src/spatial/aw_analysis.py` (Stage A statistics imported from `spatial.analysis`).
