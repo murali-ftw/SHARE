@@ -2,7 +2,7 @@
 
 Status: **draft, not locked.** It becomes binding only when the study owner renames it to `prereg/addendum_aw.md`, commits it, and writes its sha256 into `prereg/LOCK_aw`. Until then `scripts/04-adventureworks/run_aw.py` and every AdventureWorks test path refuse to read the test split. No `LOCK_aw` exists.
 
-Drafted 2026-12-25 on branch `aw-comparison` of the SHARE repository, modelled on `prereg/addendum_sweep.md`. Every number here comes from the training and validation splits, from fit timing and memory, or from row counts of the test split. No model metric has been computed on any AdventureWorks test split. Supporting documents are in `docs/04-adventureworks/`.
+Drafted 2026-12-25 in the SHARE repository, modelled on `prereg/addendum_sweep.md`. AW code, docs and addendum live on `testing` (`src/spatial/aw_*.py`, `scripts/04-adventureworks/`, `docs/04-adventureworks/`, `prereg/addendum_aw*`); `origin/comparison` is the unrelated SHARE2 data-workspace history. Every number here comes from the training and validation splits, from fit timing and memory, or from row counts of the test split. No model metric has been computed on any AdventureWorks test split. Supporting documents are in `docs/04-adventureworks/`.
 
 ---
 
@@ -10,19 +10,20 @@ Drafted 2026-12-25 on branch `aw-comparison` of the SHARE repository, modelled o
 
 Does a relation-aware graph encoder (SHARE, against RGCN and RGAT) add signal on AdventureWorks beyond (a) no edges, (b) cohort-shuffled edges and (c) LightGBM with one-hop neighbour aggregates? Each task gets its own answer; tasks are not pooled (`docs/04-adventureworks/usecase.md` section 1).
 
-After the admissibility gate (§8), the question is asked on **task A only** (purchase-line rejection). Tasks D, R and P had no usable signal on validation and leave the plan; no test number is opened for them.
+After the admissibility gate (§8), the question is asked on **task A only** (purchase-line rejection). Tasks D, R and P did not pass the gate on validation and leave the plan; no test number is opened for them. D: gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart); real-vs-shuffle gap +0.0028 AUC. R and P: gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal).
 
 ## 2. Code state and start rule
 
 This is a new experiment. It does not change Stage A or the sweep: `prereg/addendum.md`, `prereg/LOCK`, `prereg/addendum_sweep.md`, `prereg/LOCK_sweep`, `runs/` and the phase 01-03 reports and scripts are read only.
 
-Code commit: ab9448c8a076f2a936e3aafedcec280ef9590672
+Code commit: 531c0fd73ec9b9bfc940190a3bffe38ff6452d66
 
 `run_aw.py` starts only when all of the following hold (the Stage A and sweep rule, `spatial.runner.preflight`, with the AW lock `spatial.aw_data.AW_LOCK`). The parent checks them, and every fit process checks them again before reading any data:
 - the first whitespace-separated token of `prereg/LOCK_aw` is the sha256 of the committed bytes of `prereg/addendum_aw.md`, and that file has no uncommitted change;
 - `git status --porcelain` is empty for the whole tree;
 - the commit Y on the `Code commit:` line above is HEAD or an ancestor of HEAD;
-- `git diff --name-only Y..HEAD` lists only paths under `prereg/`.
+- `git diff --name-only Y..HEAD` lists only paths under `prereg/`;
+- every input file pinned in `docs/04-adventureworks/data.sha256` (§3) has its pinned sha256, and no unlisted parquet is present (`spatial.aw_pin.check`; bytes only).
 
 Every record carries HEAD, Y, the addendum's sha256 and a hardware record (device, platform, CPU name, GPU name or none, torch version, torch threads).
 
@@ -31,17 +32,18 @@ Every record carries HEAD, Y, the addendum's sha256 and a hardware record (devic
 - graph fits call `spatial.train.fit(with_test=True, test_lock=AW_LOCK)`; `run_aw.py` sets `train.TEST_LOCKS = (AW_LOCK,)` in the fit process (`train.py` is not edited);
 - LightGBM fits (`aw_lgbm.fit(with_test=True)`) check `AW_LOCK` before reading data.
 
-Tests (`tests/aw/test_run_aw.py`): without `LOCK_aw` the runner and a fit process are refused before any data is read; in a scratch repository a wrong token, a dirty tree and a change outside `prereg/` after Y are each refused, and Stage A's lock file does not open the AW run.
+Tests (`tests/aw/test_run_aw.py`): without `LOCK_aw` the runner and a fit process are refused before any data is read; in a scratch repository a wrong token, a dirty tree and a change outside `prereg/` after Y are each refused, and Stage A's lock file does not open the AW run. `tests/aw/test_aw_pin.py`: a copy of the data with one byte changed (a table, `_foreign_keys.parquet`, `labels/A.parquet`, the .bak), a missing file or an extra parquet is refused, in the parent and in a fit process.
 
-Commands, from the repository root on `aw-comparison`, with `SHARE2_DATA` pointing at the SHARE2 `data/` folder:
+Commands, from the repository root on `testing`, with `SHARE2_DATA` pointing at the SHARE2 `data/` folder:
 - `PYTHONPATH=src caffeinate -i .venv/bin/python scripts/04-adventureworks/run_aw.py` (all tasks in the plan; now A), or `--tasks A`.
 - `--list` prints the design and runs nothing. D, R and P are refused with the gate reason.
 
-Records go to `runs/aw/main/<task>__<model>__<mode>__s<seed>.json` with per-entity predictions (`.npz`) for the bootstrap. The analysis code for §9 is not yet written; it must exist in Y before the lock (see §15).
+Records go to `runs/aw/main/<task>__<model>__<mode>__s<seed>.json` with per-entity predictions (`.npz`) for the bootstrap. The §9 analysis is `src/spatial/aw_analysis.py` (in Y): `PYTHONPATH=src .venv/bin/python -m spatial.aw_analysis` writes `reports/04-adventureworks/aw_results.md` and `.json`. It checks `LOCK_aw` and the data pin before reading any record, requires all 95 records with one Y, one addendum sha256 and the edge-wise layer, and checks that the prediction entities are the test table's, in order.
 
 ## 3. Data, task, splits
 
-- **Data:** the AdventureWorks OLTP export in SHARE2 (`data/adventureworks_bak/tables/`, 71 tables). Labels in `data/labels/*.parquet`, frozen 2026-12-24; sha256 in `docs/04-adventureworks/labels.sha256` (A: `1eb29cde…`).
+- **Data:** the AdventureWorks OLTP export in SHARE2 (`data/adventureworks_bak/tables/`, 71 tables, plus `_foreign_keys.parquet`), from `data/bak/AdventureWorks2014.bak`. Labels in `data/labels/*.parquet`, frozen 2026-12-24; sha256 in `docs/04-adventureworks/labels.sha256` (A: `1eb29cde…`).
+- **Data pin:** `docs/04-adventureworks/data.sha256` lists the sha256 of 77 files relative to `SHARE2_DATA`: the .bak, the 72 parquets under `adventureworks_bak/` and the 4 label parquets (the label hashes equal `labels.sha256`). `run_aw.py` refuses to start if any differs (§2).
 - **Graph:** 27 node types, 496,576 nodes, 36 relations (72 directed edge types), 968,975 edges (`loader.md`, `dataset.md` section 6).
 - **Task A:** `Purchasing.PurchaseOrderDetail`, label `RejectedQty > 0`, ROC-AUC. Seed time = the header's `OrderDate`.
 
@@ -49,7 +51,7 @@ Records go to `runs/aw/main/<task>__<model>__<mode>__s<seed>.json` with per-enti
 |---|---|---|---|
 | train | ordered before 2013-09-01 | 1,677 | 169 |
 | validation | 2013-09-01 to 2013-12-31 | 1,890 | 107 |
-| test | ordered from 2014-01-01 | 5,278 | not computed |
+| test | ordered from 2014-01-01 | 5,278 | not used (see section 16) |
 
 The train/validation cut was chosen from train and validation counts only (decisions, step 2): 2013-09-01 is the only monthly cut with at least 1,500 training rows; 150 positives in each of train and validation was not reachable (276 train+val positives in all).
 
@@ -87,11 +89,22 @@ Stage A G3 protocol: SHARE seeds 0, 1, 2, full fits, real edges vs cohort shuffl
 | task | fanout | (a) gap vs threshold | (b) gap vs threshold | test rows | verdict |
 |---|---|---|---|---|---|
 | A | [10,10,10] | +0.0239 vs 0.0133 | 0.0132 vs 0.0040 (LightGBM better) | 5,278 | **usable** |
-| D | [10,10,10] | +0.0028 vs 0.0026 | 0.0002 vs 0.0026 | 16,089 | no usable signal |
-| R | [5,3,3] | +0.0229 vs 0.1257 | 0.0258 vs 0.1257 | 15,128 | no usable signal |
-| P | [10,10,10] | +0.0571 vs 0.1660 (NMAE) | 0.0506 vs 0.0892 | 2,128 | no usable signal |
+| D | [10,10,10] | +0.0028 vs 0.0026 | 0.0002 vs 0.0026 | 16,089 | gate not passed: criterion (b) fails, flat baseline ties SHARE (0.0002 apart); real-vs-shuffle gap +0.0028 AUC |
+| R | [5,3,3] | +0.0229 vs 0.1257 | 0.0258 vs 0.1257 | 15,128 | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| P | [10,10,10] | +0.0571 vs 0.1660 (NMAE) | 0.0506 vs 0.0892 | 2,128 | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
 
-D, R and P are reported as "no usable signal" with their validation numbers; no test number is opened for them, and `run_aw.py` refuses them. The cohort shuffle exempts one relation from the 50% floor (§13 item 2).
+Criterion (b) is Stage A's G3 rule, and on D it is the criterion that excluded the task.
+
+Per-seed real minus cohort shuffle (descriptive, not used for any verdict; same seed paired, positive = real edges better; for P, NMAE shuffle - real):
+
+| task | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| A | +0.0237 | +0.0311 | +0.0170 | +0.0239 |
+| D | +0.0017 | +0.0026 | +0.0039 | +0.0028 |
+| R | -0.0180 | +0.0493 | +0.0375 | +0.0229 |
+| P | +0.1609 | +0.0133 | -0.0028 | +0.0571 |
+
+D, R and P are reported with these labels and their validation numbers; no test number is opened for them, and `run_aw.py` refuses them. The cohort shuffle exempts one relation from the 50% floor (§13 item 2).
 
 ## 9. Primary comparisons (task A, six, Holm within the task)
 
@@ -149,7 +162,7 @@ Peak memory over 20 GB; a failed fit (logged to `runs/aw/main/failures.jsonl`, n
 
 ## 15. Before locking (owner)
 
-- Write and commit the §9 analysis for AW (reusing `spatial.analysis` unchanged), then re-pin `Code commit:` to that commit.
+- Done: the §9 analysis (`src/spatial/aw_analysis.py`, reusing `spatial.analysis` unchanged, with tests on synthetic records and the validation gate records), the data pin (`data.sha256`, start rule in `run_aw.py`), and `Code commit:` re-pinned to the commit that holds them, Y = `531c0fd73ec9b9bfc940190a3bffe38ff6452d66` (§2). After Y only `prereg/` may change.
 - Confirm the §13 deviations.
 - Rename this file to `prereg/addendum_aw.md`, commit it, and write `prereg/LOCK_aw`.
 
