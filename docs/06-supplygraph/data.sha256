@@ -1,0 +1,31 @@
+# sha256 of the SupplyGraph (SCG) inputs, paths relative to $SCG_DATA (default /Users/muralik/Documents/Programs/SHARE3/data/scg/raw). Written by spatial.scg_pin; checked by scripts/06-supplygraph/run_scg.py before any data is read.
+da3ed29e0cfe80c3147e4e688f016bf0bd2deab315435666ddef2454e0a1685e  heterogeneous/Nodes and Edges/Nodes and Edges (Plant & Storage).csv
+949a75f6636f7c2917f655592d17abca7dfcd0a9597c838431a5df7b02fbfc31  heterogeneous/Nodes and Edges/Nodes and Edges (Product Group and Subgroup).csv
+c619763925212421c72630db59fb9e07808345cd1cc47f254fb96a0edebcfb85  heterogeneous/Temporal Data/Unit/Delivery To distributor.csv
+2715e35a19a236899e48f485a1fc89569f1586fe53f6c5574935d342ecca6b63  heterogeneous/Temporal Data/Unit/Factory Issue.csv
+2098a1280d014c90416545531f97ccc8f836607de120b0a101310204c8f8079b  heterogeneous/Temporal Data/Unit/Production .csv
+c9fe75725c71b473be12c8610ca24efb26c6ca68173a1d7eb4af946429cdc95e  heterogeneous/Temporal Data/Unit/Sales Order.csv
+75f90062f497b402d2d202a70d5c9368568134ab0b982ca38a650605a29ee3cb  heterogeneous/Temporal Data/Weight/Delivery to Distributor.csv
+1299e457d4d7590f337401e96f4c64f3e740ebe21df100a1d78c24b857b677d5  heterogeneous/Temporal Data/Weight/Factory Issue.csv
+c54c3f190ca13888fba08e6e24c2bbb9711fe4faa52247518310c241eec1cc60  heterogeneous/Temporal Data/Weight/Production .csv
+fc466626f0cae410cfc884772521abad2ee6e39cd559cfee36f8677742aee7b7  heterogeneous/Temporal Data/Weight/Sales Order .csv
+2ab54ff48a33e01478b556107a2060e5502667fbaf4074f71b0858755e09e7ab  homogenoeus/Edges/Edges (Plant).csv
+946319dbe2ca821aaaa131b55998cf9291ac59a1794f2f300a7092b1ba29a6e4  homogenoeus/Edges/Edges (Product Group).csv
+53f7d27bd744f789f7961c96a510a83bbbae4ff1f6f3fac15522cca9588a5067  homogenoeus/Edges/Edges (Product Sub-Group).csv
+2d900c8f27f419d41b0cd41c14208ba39a8da937382fd85d763364341848610b  homogenoeus/Edges/Edges (Storage Location).csv
+f3b75887d537de6f8572f39df93136a19816a81a4560f3898463c3150a6949c8  homogenoeus/Edges/EdgesIndex/Edges (Plant).csv
+a9efed8c7497162c6017c0ceecd7fdaee9147cf54d8cc9189e640051007673c4  homogenoeus/Edges/EdgesIndex/Edges (Product Group).csv
+7557c411cfcd6ff69f52ebcce381a1e67656a0236de704aad12acffbe28b6a05  homogenoeus/Edges/EdgesIndex/Edges (Product Sub-Group).csv
+d72e1f2744ae0cfbc54dd0e106bd5c7ac2b5f5e7e4676eb9c48bbf5d7908d50d  homogenoeus/Edges/EdgesIndex/Edges (Storage Location).csv
+949a75f6636f7c2917f655592d17abca7dfcd0a9597c838431a5df7b02fbfc31  homogenoeus/Nodes/Node Types (Product Group and Subgroup).csv
+da3ed29e0cfe80c3147e4e688f016bf0bd2deab315435666ddef2454e0a1685e  homogenoeus/Nodes/Nodes Type (Plant & Storage).csv
+2b2342e1bb3c0c758abb4a018abddb2b685249e1c387274a3b3150de301a477a  homogenoeus/Nodes/Nodes.csv
+2a598923f11c8a17570cb12e2e17ec861e356a82d406ead713f27059b8f77da6  homogenoeus/Nodes/NodesIndex.csv
+c619763925212421c72630db59fb9e07808345cd1cc47f254fb96a0edebcfb85  homogenoeus/Temporal Data/Unit/Delivery To distributor.csv
+2715e35a19a236899e48f485a1fc89569f1586fe53f6c5574935d342ecca6b63  homogenoeus/Temporal Data/Unit/Factory Issue.csv
+2098a1280d014c90416545531f97ccc8f836607de120b0a101310204c8f8079b  homogenoeus/Temporal Data/Unit/Production .csv
+c9fe75725c71b473be12c8610ca24efb26c6ca68173a1d7eb4af946429cdc95e  homogenoeus/Temporal Data/Unit/Sales Order.csv
+75f90062f497b402d2d202a70d5c9368568134ab0b982ca38a650605a29ee3cb  homogenoeus/Temporal Data/Weight/Delivery to Distributor.csv
+1299e457d4d7590f337401e96f4c64f3e740ebe21df100a1d78c24b857b677d5  homogenoeus/Temporal Data/Weight/Factory Issue.csv
+c54c3f190ca13888fba08e6e24c2bbb9711fe4faa52247518310c241eec1cc60  homogenoeus/Temporal Data/Weight/Production .csv
+fc466626f0cae410cfc884772521abad2ee6e39cd559cfee36f8677742aee7b7  homogenoeus/Temporal Data/Weight/Sales Order .csv

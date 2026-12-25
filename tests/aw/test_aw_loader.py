@@ -144,6 +144,7 @@ def test_label_tables_match_labels_report(ctx, task):
     assert t.n_rows("test") == rep[(task, "test")][0]
 
 
+@pytest.mark.skipif((lock.REPO / "prereg/LOCK_aw").exists(), reason="AW lock present")
 def test_test_split_locked(ctx):
     _, _, tasks = ctx
     for t in tasks.values():
