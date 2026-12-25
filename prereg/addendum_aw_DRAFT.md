@@ -1,6 +1,6 @@
-# AdventureWorks benchmark: pre-registration addendum (DRAFT)
+# AdventureWorks benchmark: pre-registration addendum
 
-Status: **draft, not locked.** It becomes binding only when the study owner renames it to `prereg/addendum_aw.md`, commits it, and writes its sha256 into `prereg/LOCK_aw`. Until then `scripts/04-adventureworks/run_aw.py` and every AdventureWorks test path refuse to read the test split. No `LOCK_aw` exists.
+Status: Pre-registration addendum for task A. Binding once committed as prereg/addendum_aw.md and hashed in prereg/LOCK_aw; not locked until LOCK_aw exists.
 
 Drafted 2026-12-25 in the SHARE repository, modelled on `prereg/addendum_sweep.md`. AW code, docs and addendum live on `testing` (`src/spatial/aw_*.py`, `scripts/04-adventureworks/`, `docs/04-adventureworks/`, `prereg/addendum_aw*`); `origin/comparison` is the unrelated SHARE2 data-workspace history. Every number here comes from the training and validation splits, from fit timing and memory, or from row counts of the test split. No model metric has been computed on any AdventureWorks test split. Supporting documents are in `docs/04-adventureworks/`.
 
@@ -122,12 +122,14 @@ Statistics as in Stage A section 12: paired seed intervals with t(0.975, 9) over
 
 Rule fixed by the study owner on 2026-12-25 before any test result, from validation only: δ = 0.01 ROC-AUC for D, R and A (as in Stage A); for P, δ = 0.0133 x the mean validation NMAE of SHARE real edges in the P gate, rounded to 4 decimals (Stage A: 0.002 against 0.1507). Twice the validation seed SD of SHARE real edges is shown next to δ:
 
-| task | δ | 2 x val seed SD | equivalence demonstrable at δ |
+| task | δ | 2 x val seed SD | equivalence demonstrable at δ (seed noise only) |
 |---|---|---|---|
 | A | 0.0100 | 0.0040 | yes |
 | D | 0.0100 | 0.0026 | yes (task left the plan) |
 | R | 0.0100 | 0.1257 | **no: equivalence cannot be demonstrated at this δ for R** |
 | P | 0.0102 | 0.0892 | **no: equivalence cannot be demonstrated at this δ for P** |
+
+The entity bootstrap on the A test set (5,278 rows, a few hundred positives) is likely wider than the seed interval. 'Equivalent' requires both intervals inside ±δ, so an equivalence claim on A is possible but not expected.
 
 δ is not changed to fit the noise. The Stage A δ values have no derivation in the Stage A addendum; this rule is a decision, not a derivation.
 
@@ -138,6 +140,8 @@ Per comparison on task A only; no statement is made for "AdventureWorks" as a da
 - Comparison 5 "difference", LightGBM better: on A, one-hop aggregates beat the graph encoder (the validation gate already pointed this way: LightGBM 0.7382 vs SHARE 0.7250). LightGBM sees one hop, the graph models three.
 - Comparisons 1, 2, 6: as in Stage A; "no detectable difference" makes no claim.
 - With 5,278 test rows and about 6% validation positives, A is small; an underpowered result is reported as such.
+
+Wording fixed before running. 'SHARE works' is not claimed unless comparisons 1 and 2 are both labelled 'difference' with SHARE better. If they are 'no detectable difference', the statement is: not detectably different from RGCN/RGAT; no equivalence claim. If both are 'equivalent', the statement is: matches at δ. Parameter counts (SHARE 137,904, RGCN 137,520, RGAT 165,168) are reported as context, not as a result.
 
 ## 12. Time budget (task A)
 
