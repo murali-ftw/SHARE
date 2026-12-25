@@ -12,14 +12,27 @@ Each entry is dated. "Decided" items go into the SCG addendum before any lock. N
 4. **Frozen model and training settings** (hidden 64, depth 3, 10 seeds, the optimiser and early-stopping rules, the six comparisons) are those of the SHARE repository, branch `testing`. They are not copied here and not changed.
 5. **Claim wording** follows the AdventureWorks addendum section 11. "SHARE works" is not claimed unless SHARE beats both RGCN and RGAT with both intervals clear of zero; "no detectable difference" is never read as equivalence.
 
-### Proposed, not yet run
+6. **Split by day:** train 1-121, validation 122-166, test 167-221, with the last day of each split dropped because its t+1 label falls in the next split. See [usecase.md](usecase.md) section 1.
+7. **Candidate tasks T1-T5** as written in [usecase.md](usecase.md).
+8. **Drop `POP001L12P.1`** (Murali, 2026-12-25). Keep the unsuffixed `POP001L12P`, 40 products. The edges cannot say which of the two series they mean, so this is a stated limitation.
+9. **All five tasks go to the validation gate** (Murali, 2026-12-25). The gate decides which tasks get test numbers. For T3-T5 it uses validation NMAE with the same 2-times-SD rule.
+10. **Join series by name, never by position.** Node ids do not match temporal column positions from index 20 on.
+11. **Use the unit version** of the temporal data. In the weight version `POV005L04P` has factory issue always zero.
+12. **Edges:** remove exact duplicate rows within a family (all involve `POP001L12P`). Keep repeated product pairs under different plant or location codes as separate edges. Stored edges are one-directional, so reverses are added: 4 families, 8 directed types. After adding reverses, dedup again, because three pairs in each of the product group and sub-group families are stored in both directions. Result: 358, 96, 3,294 and 6,092 directed edges, 9,840 in total (rerun, 2026-12-25). The dedup key includes the plant or storage code; without it the counts fall to 2,504.
+13. **Full-neighbourhood path instead of sampling** (2026-12-25). The frozen fanout [10, 10, 10] does not fit this graph: each product links to a median of 37 of the other 39, so [10, 10, 10] reaches about 114,361 nodes per seed (about 490 GB). Each seed (product, day) instead uses the full same-day graph of 40 nodes and 9,840 edges, no sampling. Depth 3, hidden 64, batch 512 seeds and the optimiser stay frozen. This is a stated deviation from AdventureWorks. Probe on train seeds, one epoch: SHARE 7.6 GB and 13.3 s, RGCN 4.9 GB and 4.2 s, RGAT 9.6 GB and 15.8 s.
+14. **Shuffled arm:** one arm only. One permutation per seed, the same on every day, targets permuted within each family, degrees kept, reverse edges mirrored, no self-loops. Global shuffle is dropped because cohort and global coincide when the same edge list repeats every day. **Known weakness:** 88% of product pairs are linked in some family, and after shuffling 86% of linked pairs are still linked (81% of storage and 60% of plant edges unchanged). The real-versus-shuffled contrast is therefore weak and is reported with that caveat. It does not gate.
+15. **SCG gate rule** (Murali, 2026-12-25, set before any SCG fit exists; changed from AdventureWorks for the structural reason in item 14). On validation, per task: (a) SHARE with real edges must beat SHARE with no edges by more than 2 times the larger seed SD; (b) LightGBM with neighbour aggregates must differ from SHARE with real edges by more than 2 times the SD of SHARE real. Seeds 0-9. Arms: SHARE real, SHARE no edges, LightGBM with aggregates. 5 tasks x 3 arms x 10 seeds = 150 fits. Tasks that fail are reported as "no usable signal" and no test numbers are opened. Because the gate does not use the shuffle, passing it says that neighbours' features carry signal, not that the specific wiring matters; the addendum says so.
+16. **Bootstrap unit** (Murali, 2026-12-25): resample whole products (40 clusters), 2,000 resamples, a fixed seed, plus the paired seed t-interval over seeds 0-9, as in AdventureWorks. Limitation: days within a product and products within a day are correlated, so intervals are approximate. Equivalence margin: 0.01 absolute, for ROC-AUC and for NMAE.
+17. **T3-T5 targets** are standardised with the train mean and SD for every arm, predictions are rescaled, and NMAE (MAE divided by the mean actual of the split scored) is computed in original units. The optimiser and learning rate stay frozen.
+18. **Main run per task:** SHARE, RGCN, RGAT, GAT and GraphSAGE on real edges; SHARE shuffled; SHARE no edges; LightGBM on own features; LightGBM with aggregates; seeds 0-9 = 90 fits per task.
 
-6. **Split by day:** train 1-121, validation 122-166, test 167-221. See [usecase.md](usecase.md) section 1.
-7. **Candidate tasks T1-T5** as written in [usecase.md](usecase.md). Which survive is decided from train and validation counts only.
+### Incident
+
+19. **2026-12-25:** the existing AdventureWorks test `test_test_split_locked` (tests/aw/test_aw_loader.py) expects a refusal, but `prereg/LOCK_aw` now exists, so it loaded the test labels of AW task D into memory. Nothing was printed or computed, and D left the plan at the validation gate, so no test number from D exists. Fix: add the "skip if the lock exists" guard that other AW tests have. Until then, do not run `tests/aw`. No SCG test labels were read.
 
 ### Open
 
 1. **Licence:** Zenodo says CC BY 4.0, GitHub says LGPL-2.1. Check before the paper cites the data.
 2. **Where the SCG code lives:** not decided. Murali decides.
-3. **Bootstrap unit:** the rows are product-days but there are only 41 products. The entity bootstrap must resample products (or whole-product blocks), not rows. To be fixed in the addendum before any run.
+3. **Attention and basis recording:** whether each SHARE, RGAT and RGCN fit saves per-relation attention summaries and the SHARE basis coefficients. Murali decides before the code commit is pinned.
 4. **Relation types:** 4 families, below the 20 directed types set for the basis question. SCG is a supporting dataset for the graph-versus-controls question.
