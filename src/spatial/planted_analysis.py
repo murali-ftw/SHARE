@@ -8,6 +8,10 @@ planted_results.json, planted_mechanism_attention.svg and planted_mechanism_basi
 if a record is missing or the records do not come from one clean commit, addendum and device. Missing .mech.npz files
 do not hold back the results: the figures are then not drawn and the report names the files.
 
+The torch version is compared without the "+local" build label: graph fits store torch.__version__ ("2.15.0+cu132"),
+LightGBM fits, which never load torch, the package version ("2.15.0"). The report header shows both strings, and the
+commit of this analysis if it is not the records' clean code commit (prereg/deviations.md, 1).
+
 Every failed fit in failures.jsonl and failures_reopened.jsonl is listed in the report, also when a rerun succeeded.
 If records are missing and failures are on file, the two report files are written as a status report: marked
 INCOMPLETE, with the failures and the missing keys and no result. The analysis itself is still refused (exit 4).
@@ -36,6 +40,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from .analysis import ALPHA, _ci, _f, _p, holm, seed_stats
+from .code_version import code_version
 from .planted_main import FAILURES_FILE, OUT, REOPENED_FILE, describe, design, read_failures
 from .planted_runner import FULL_CELLS, FULL_GEN_SEEDS, FULL_MODEL_SEEDS, fit_device
 from .sweep_analysis import svg_curve
@@ -104,8 +109,8 @@ def check_records(records: dict[str, dict]) -> dict:
         if r.get("tree_state") != "clean" or not re.fullmatch(r"[0-9a-f]{40}", r.get("git_commit") or ""):
             raise RecordsRefused(f"{k}: code version {r.get('git_commit')} ({r.get('tree_state')})")
 
-    def one(name, rs):
-        vals = {r.get(name) for r in rs}
+    def one(name, rs, get=None):
+        vals = {get(r) if get else r.get(name) for r in rs}
         if len(vals) != 1:
             raise RecordsRefused(f"records disagree on {name}: {sorted(map(str, vals))}")
         return vals.pop()
@@ -113,9 +118,14 @@ def check_records(records: dict[str, dict]) -> dict:
     everything = list(records[k] for k in fits)
     graph = [records[k] for k, f in fits.items() if fit_device(f, "cuda") == "cuda"]
     lgbm = [records[k] for k, f in fits.items() if fit_device(f, "cuda") == "cpu"]
-    meta = {n: one(n, everything) for n in ("code_commit", "addendum_sha256", "torch_version")}
+    meta = {n: one(n, everything) for n in ("code_commit", "addendum_sha256")}
     if not all(meta[n] for n in ("code_commit", "addendum_sha256")):
         raise RecordsRefused("records hold no code commit or addendum sha256")
+    if not one("base torch_version", everything, lambda r: str(r.get("torch_version") or "").split("+")[0]):
+        raise RecordsRefused("records hold no torch_version")
+    if not one("versions.torch", everything, lambda r: (r.get("versions") or {}).get("torch")):
+        raise RecordsRefused("records hold no versions.torch")
+    meta.update(torch_version_graph=one("torch_version", graph), torch_version_lgbm=one("torch_version", lgbm))
     if one("device", lgbm) != "cpu":
         raise RecordsRefused("LightGBM records must come from the cpu")
     meta.update({n: one(n, graph) for n in ("device", "gpu_name", "cuda_version")})
@@ -254,13 +264,24 @@ def render_status(st: dict) -> str:
                         f"## Missing records ({len(st['missing'])})", ""] + [f"- `{k}`" for k in st["missing"]]) + "\n"
 
 
+def analysis_commit_line(meta: dict) -> list[str]:
+    """Header line naming the commit of this analysis; none if it is the records' code commit, clean."""
+    v = meta.get("analysis_version")
+    if v is None or v == dict(git_commit=meta["code_commit"], tree_state="clean"):
+        return []
+    state = {"clean": "", "dirty": ", **dirty tree: uncommitted changes in `src/`**"}.get(v["tree_state"], ", tree state unknown")
+    return [f"Analysis commit: `{v['git_commit'].removesuffix('-dirty')}`{state} (the records' code commit is "
+            f"`{meta['code_commit']}`).", ""]
+
+
 def render(res: dict) -> str:
     m, x = res["meta"], res["exploratory"]
     gpu = f" ({m['gpu_name']}, CUDA {m['cuda_version']})" if m["device"] == "cuda" else ""
     L = ["# Planted study: results (test split)", ""] + status_section(res["status"]) + [
          f"Code commit (pinned): `{m['code_commit']}`; HEAD of the fits: {', '.join(f'`{c}`' for c in m['git_commits'])}; "
-         f"addendum sha256: `{m['addendum_sha256']}`. Graph fits on {m['device']}{gpu}, torch {m['torch_version']}; "
-         "LightGBM on the CPU. **GPU runs are not bit-reproducible:** a rerun gives slightly different numbers.", "",
+         f"addendum sha256: `{m['addendum_sha256']}`. Graph fits on {m['device']}{gpu}, "
+         f"torch_version `{m['torch_version_graph']}`; LightGBM fits on the CPU, torch_version `{m['torch_version_lgbm']}`. "
+         "**GPU runs are not bit-reproducible:** a rerun gives slightly different numbers.", ""] + analysis_commit_line(m) + [
          "Test NMAE, lower is better. Differences are signed so that positive means A is better. Unit: generator seed "
          "(3), after averaging the 2 model seeds; intervals mean ± t(2 df) × SD / √3. The sensitivity rows use the 6 "
          "paired fits (5 df), which are not independent, and carry no label.", "",
@@ -475,6 +496,7 @@ def main(argv=None) -> int:
             (reports / "planted_results.md").write_text(render_status(st))
             print(f"wrote a status report without results: {reports / 'planted_results.md'}", file=sys.stderr)
         return 4
+    res["meta"]["analysis_version"] = code_version(REPO)
     figures, res["mechanism_missing"] = mechanism_figures(Path(a.runs))
     text, data = render(res), json.dumps(res, indent=1, default=float)  # everything is ready before a file is written
     (reports / "planted_results.json").write_text(data)

@@ -590,7 +590,8 @@ def records(level=None, jitter=0.0005):
         lgbm = f[1] in P.LGBM_MODELS
         v = (level or {}).get((d["cell_number"], d["arm"]), 0.8) + 0.05 * d["gen_seed"] + jitter * rng.standard_normal()
         out[k] = dict(d, metric="nmae", test_metric=v, val_metric=v - 0.01, tree_state="clean", git_commit="a" * 40,
-                      code_commit="b" * 40, addendum_sha256="c" * 64, torch_version="2.15.0+cu132",
+                      code_commit="b" * 40, addendum_sha256="c" * 64,
+                      torch_version="2.15.0" if lgbm else "2.15.0+cu132", versions=dict(torch="2.15.0"),
                       device="cpu" if lgbm else "cuda", cuda_version=None if lgbm else "13.2",
                       gpu_name=None if lgbm else "Fake GPU", seconds_total=30.0, peak_rss_gb=1.8,
                       epochs_run=None if lgbm else 2, peak_gpu_memory_gb=None if lgbm else 2.3,
@@ -837,6 +838,61 @@ def test_bad_records_are_refused(change, match):
     next(iter(rec.values())).update(change)
     with pytest.raises(A.RecordsRefused, match=match):
         A.analyse(rec)
+
+
+def set_torch(rec, lgbm, value, field="torch_version"):
+    """One value for every LightGBM record (or every graph record)."""
+    for k, f in M.design().items():
+        if (f[1] in P.LGBM_MODELS) == lgbm:
+            rec[k][field] = value
+    return rec
+
+
+def test_one_torch_version_written_two_ways_is_accepted_and_the_header_shows_both():
+    rec = records()
+    assert {r["torch_version"] for r in rec.values()} == {"2.15.0", "2.15.0+cu132"}
+    res = A.analyse(rec)
+    assert (res["meta"]["torch_version_graph"], res["meta"]["torch_version_lgbm"]) == ("2.15.0+cu132", "2.15.0")
+    head = A.render(res).split("## ")[0]
+    assert "Graph fits on cuda (Fake GPU, CUDA 13.2), torch_version `2.15.0+cu132`" in head
+    assert "LightGBM fits on the CPU, torch_version `2.15.0`." in head
+
+
+@pytest.mark.parametrize("lgbm, value, field, match", [
+    (True, "2.14.0", "torch_version", r"base torch_version: \['2.14.0', '2.15.0'\]"),
+    (False, "2.14.0+cu132", "torch_version", r"base torch_version: \['2.14.0', '2.15.0'\]"),
+    (True, None, "torch_version", "base torch_version"),
+    (True, dict(torch="2.14.0"), "versions", r"versions.torch: \['2.14.0', '2.15.0'\]"),
+    (True, None, "versions", "versions.torch")])
+def test_another_torch_version_is_refused(lgbm, value, field, match):
+    with pytest.raises(A.RecordsRefused, match=match):
+        A.analyse(set_torch(records(), lgbm, value, field))
+
+
+def test_two_builds_among_the_graph_fits_are_refused():
+    rec = records()
+    next(r for r in rec.values() if r["device"] == "cuda")["torch_version"] = "2.15.0+cpu"
+    with pytest.raises(A.RecordsRefused, match="disagree on torch_version"):
+        A.analyse(rec)
+
+
+def test_header_names_the_analysis_commit_only_if_it_differs(tmp_path, monkeypatch):
+    runs, reports, args = analysis_run(tmp_path)
+    x, y = "b" * 40, "e" * 40  # x: the records' code commit
+
+    def line(commit, state):
+        monkeypatch.setattr(A, "code_version", lambda root: dict(git_commit=commit, tree_state=state))
+        assert A.main(args) == 0
+        found = [s for s in (reports / "planted_results.md").read_text().split("## ")[0].splitlines()
+                 if s.startswith("Analysis commit")]
+        assert len(found) <= 1
+        return found[0] if found else None
+
+    assert line(x, "clean") is None
+    assert line(y, "clean") == f"Analysis commit: `{y}` (the records' code commit is `{x}`)."
+    assert f"Analysis commit: `{y}`, **dirty tree" in line(f"{y}-dirty", "dirty")
+    assert f"Analysis commit: `{x}`, **dirty tree" in line(f"{x}-dirty", "dirty")
+    assert "tree state unknown" in line("unknown", "unknown")
 
 
 def _deltas(text):
