@@ -27,7 +27,6 @@ import hashlib
 import json
 import os
 import platform
-import subprocess
 import sys
 import threading
 import time
@@ -38,6 +37,7 @@ import psutil
 import torch
 
 from . import controls, devices, lock
+from .code_version import code_version
 from .data import (METRIC_DIRECTION, STAGE_A_TASKS, TIMING_ONLY_TASKS, evaluate_split, evaluate_test_split,
                    load_dataset, labels, load_task, official_metric, seed_arrays, test_seed_arrays)
 from .features import build_features
@@ -119,12 +119,6 @@ class PeakRSS:
         return self.peak / 2**30
 
 
-def git_commit() -> str:
-    r = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True)
-    dirty = subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "HEAD", "--", "src"]).returncode != 0
-    return r.stdout.strip() + ("-dirty" if dirty else "")
-
-
 def versions() -> dict:
     from importlib.metadata import version
     return dict(python=platform.python_version(), platform=platform.platform(),
@@ -180,7 +174,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
     torch.set_num_threads(S["torch_threads"])
     torch.use_deterministic_algorithms(True, warn_only=dev.is_cuda)
     torch.manual_seed(seed)
-    rec = dict(task=task_name, model=kind, mode=mode, seed=seed, settings=S, git_commit=git_commit(),
+    rec = dict(task=task_name, model=kind, mode=mode, seed=seed, settings=S, **code_version(),
                versions=versions(), device=dev.name, **dev.info, timing_only=timing_only,
                deterministic_algorithms=torch.are_deterministic_algorithms_enabled())
     if data is not None:

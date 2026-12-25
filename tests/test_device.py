@@ -19,6 +19,7 @@ import pytest
 import torch
 
 from spatial import devices, planted_runner as P
+from spatial.code_version import code_version
 
 REPO = Path(__file__).resolve().parents[1]
 BEFORE = "5214784"  # last commit before the device option
@@ -52,7 +53,7 @@ GRAPH_FITS = [[f"{m}_real", ["--model", m, "--shared-map"]] for m in P.GRAPH_MOD
     ["share_shuffled", ["--model", "share", "--mode", "shuffled_cohort", "--shared-map"]],
     ["share_ownmap", ["--model", "share"]]]
 LGBM_FITS = [[m, ["--model", m, "--mode", "tabular"]] for m in P.LGBM_MODELS]
-NEW_KEYS = {"memory_fraction", "torch_version", "cuda_version", "gpu_name"}
+NEW_KEYS = {"memory_fraction", "torch_version", "cuda_version", "gpu_name", "tree_state"}
 VOLATILE = {"seconds_load_and_build", "seconds_total", "wall_seconds", "peak_rss_gb", "git_commit",
             "git_commit_planted", "predictions_file"}
 VOLATILE_EPOCH = {"seconds", "seconds_train", "seconds_val", "rss_gb_so_far"}
@@ -79,7 +80,7 @@ def old_and_new(tmp_path_factory):
 def test_default_cpu_output_is_identical_to_the_code_before(old_and_new, name):
     (old, a), (new, b) = [(json.loads((d / f"{name}.json").read_text()), np.load(d / f"{name}.npz"))
                           for d in old_and_new]
-    added = NEW_KEYS if name not in P.LGBM_MODELS else NEW_KEYS | {"device"}
+    added = NEW_KEYS if name not in P.LGBM_MODELS else NEW_KEYS | {"device", "git_commit"}
     assert set(new) - set(old) == added and set(old) <= set(new)
 
     def stable(rec):
@@ -218,6 +219,61 @@ def test_batch_does_not_resume_over_records_of_another_device(tmp_path):
         (tmp_path / "timing_rgat" / f"{P.key(*f)}.json").write_text(json.dumps(dict(device="cpu")))
     assert P.run_batch("timing_rgat", **kw) == 0
     assert P.run_batch("timing_rgat", device="cuda", **kw) == P.EXIT_DEVICE
+
+
+# ---- code version in the record -------------------------------------------------------------------------------
+HASH = "0123456789abcdef0123456789abcdef01234567"
+UNKNOWN = dict(git_commit="unknown", tree_state="unknown")
+
+
+def test_code_version_from_git_wins_over_the_commit_file(tmp_path):
+    def git(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/a.py").write_text("x = 1\n")
+    (tmp_path / "COMMIT").write_text(f"{HASH}\nclean\n")
+    git("init", "-q")
+    git("add", "src")
+    git("commit", "-q", "-m", "m")
+    head = git("rev-parse", "HEAD")
+    assert code_version(tmp_path) == dict(git_commit=head, tree_state="clean")
+    (tmp_path / "src/a.py").write_text("x = 2\n")
+    assert code_version(tmp_path) == dict(git_commit=f"{head}-dirty", tree_state="dirty")
+
+
+@pytest.mark.parametrize("state", ["clean", "dirty"])
+def test_code_version_from_the_commit_file(tmp_path, capfd, state):
+    (tmp_path / "COMMIT").write_text(f"{HASH}\n{state}\n")
+    assert code_version(tmp_path) == dict(git_commit=HASH, tree_state=state)
+    assert capfd.readouterr().err == ""
+
+
+def test_code_version_unknown_with_a_warning(tmp_path, capfd):
+    assert code_version(tmp_path) == UNKNOWN
+    assert "WARNING: code version unknown: no .git and no COMMIT file" in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["", HASH, f"{HASH[:7]}\nclean\n", f"{HASH}\nmaybe\n"])
+def test_malformed_commit_file_is_unknown(tmp_path, capfd, text):
+    (tmp_path / "COMMIT").write_text(text)
+    assert code_version(tmp_path) == UNKNOWN
+    assert "WARNING: code version unknown" in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("model", ["share", "lgbm_snapshot"])
+@pytest.mark.parametrize("commit_file", [True, False])
+def test_records_of_a_copy_without_git(tmp_path, model, commit_file):
+    shutil.copytree(REPO / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__"))
+    if commit_file:
+        (tmp_path / "COMMIT").write_text(f"{HASH}\nclean\n")
+    r = python(RUN, tmp_path / "src", tmp_path, json.dumps([[model, ["--model", model]]]))
+    assert r.returncode == 0, r.stderr[-3000:]
+    rec = json.loads((tmp_path / f"{model}.json").read_text())
+    want = dict(git_commit=HASH, tree_state="clean") if commit_file else UNKNOWN
+    assert {k: rec[k] for k in want} == want and rec["git_commit_planted"] == want["git_commit"]
+    assert r.stderr.count("WARNING: code version unknown") == (0 if commit_file else 1)
 
 
 # ---- a real GPU ------------------------------------------------------------------------------------------------

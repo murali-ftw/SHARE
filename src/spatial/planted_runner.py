@@ -174,8 +174,11 @@ def run_fit(args) -> dict:
     rec["cell"] = args.cell
     rec["shared_map"] = bool(args.shared_map)
     rec["wall_seconds"] = round(time.time() - t0, 2)
-    rec["git_commit_planted"] = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True,
-                                               text=True).stdout.strip()
+    if "git_commit" not in rec:  # LightGBM; train.fit has already stored it for the graph models
+        from .code_version import code_version
+
+        rec.update(code_version())
+    rec["git_commit_planted"] = rec["git_commit"].removesuffix("-dirty")
     return rec
 
 
