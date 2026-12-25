@@ -26,6 +26,8 @@ Each entry is dated. "Decided" items go into the SCG addendum before any lock. N
 17. **T3-T5 targets** are standardised with the train mean and SD for every arm, predictions are rescaled, and NMAE (MAE divided by the mean actual of the split scored) is computed in original units. The optimiser and learning rate stay frozen.
 18. **Main run per task:** SHARE, RGCN, RGAT, GAT and GraphSAGE on real edges; SHARE shuffled; SHARE no edges; LightGBM on own features; LightGBM with aggregates; seeds 0-9 = 90 fits per task.
 
+21. **Olist licence and location** (2026-12-26): the Brazilian E-Commerce Public Dataset by Olist (Kaggle, olistbr/brazilian-ecommerce) is licensed CC BY-NC-SA 4.0, read from the Kaggle page. Non-commercial and share-alike: fine for a research paper, to be cited with attribution; no redistribution of the raw files from this repository. The 9 CSVs are in `data/olist/raw/` (git-ignored). No Olist label or task has been looked at yet.
+
 ### Incident
 
 19. **2026-12-25:** the existing AdventureWorks test `test_test_split_locked` (tests/aw/test_aw_loader.py) expects a refusal, but `prereg/LOCK_aw` now exists, so it loaded the test labels of AW task D into memory. Nothing was printed or computed, and D left the plan at the validation gate, so no test number from D exists. Fix: add the "skip if the lock exists" guard that other AW tests have. Until then, do not run `tests/aw`. No SCG test labels were read.
