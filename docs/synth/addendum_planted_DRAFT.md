@@ -4,7 +4,7 @@ Status: **draft for the owner to edit. Not binding.** It becomes binding only wh
 
 Drafted 2026-12-25 in SHARE4 (branch `final`). **This is a fresh draft.** The earlier planted draft (`prereg/addendum_planted.md` in the `planted` worktree, with predictions P1 to P5) was never committed and is not on disk, so nothing here is copied from it. Where the earlier overnight report summarises a rule (`reports/overnight_status.md`), that is said below.
 
-Every number below comes from the **validation** split or from fit timing and memory. No planted test label has been computed. Items marked **[CHOOSE]** are open and need the owner's decision before the lock.
+Every number below comes from the **validation** split or from fit timing and memory. No planted test label has been computed. The earlier open items were settled on 2026-12-25; none is open now except setting X (section 2).
 
 ---
 
@@ -22,7 +22,7 @@ A tie is a valid result. Planted data is supporting evidence about what the enco
 
 - Code commit X (the runner, the analysis and the generator): `Code commit: <TO BE SET once the locked runner is committed>`
 - The run starts only if the git tree is clean, HEAD is X or a descendant of X, and `git diff --name-only X..HEAD` lists only paths under `prereg/`. The runner reads X from the line above (it must occur exactly once, at the start of a line) and writes `git_commit`, `code_commit` and this file's sha256 into every record.
-- On the GPU machine there is no `.git`. The commit comes from a `COMMIT` file (line 1 the hash, line 2 `clean` or `dirty`) written on the Mac from the pinned commit before the sync. **A record whose version is "unknown" or "dirty" is refused.**
+- The validation runs on the GPU machine had no `.git` and used a `COMMIT` file. **The main run does not:** it is started from a real git clone of the pinned commit on the GPU machine (made from a `git bundle`), so the lock, clean-tree and ancestor checks above run unchanged there. A record whose version is "unknown", "dirty" or from a `COMMIT` file is refused.
 - Environment: `requirements.lock` (torch 2.15.0+cu132, Python 3.12.3 on the GPU machine). Device and CUDA versions are in every record.
 
 ## 3. Data: the generator (frozen)
@@ -57,7 +57,7 @@ The shared feature map gives every table except the seed table one Linear, embed
 
 **Seeds.** Generator seeds 0, 1, 2 × model seeds 0, 1.
 
-**Fits.** 7 cells × 9 arms × 3 × 2 = **378**. LightGBM does not use the map, so its cell 6 and 7 fits repeat cells 3 and 4 with the same data. They stay in the count so the grid is complete. **[CHOOSE]** confirm this, or drop them (then 342 fits).
+**Fits.** 7 cells × 9 arms × 3 × 2 = **378**. LightGBM does not use the map, so its cell 6 and 7 fits repeat cells 3 and 4 with the same data. They stay in the count so the grid is complete (settled 2026-12-25: 378 fits).
 
 ## 5. Models and settings
 
@@ -89,7 +89,7 @@ Gates G1 to G7 are defined in `reports/planted_gates.md` and `spatial.planted_ga
 
 ## 7. Comparisons
 
-**Unit and intervals. [CHOOSE]** Recommendation: the unit of replication is the **generator seed** (3). Per arm and cell, average the 2 model seeds, then take the paired difference per generator seed, sign-corrected so positive means the first arm is better (lower NMAE). The interval is mean ± t(0.975, 2) × SD / √3, with t = 4.303. The 90% interval for equivalence uses t(0.95, 2) = 2.920. The 6-fit (generator × model seed) interval is reported beside it as a sensitivity row. The G6 smallest-detectable-difference check assumed 6 independent units, which is optimistic, because the two model seeds share one generated graph. The entity bootstrap of Stage A is **not used** here (the generator seed, not the test-node sample, is the source of replication). Both are changes from Stage A, stated for the owner to confirm.
+**Unit and intervals (settled 2026-12-25).** The unit of replication is the **generator seed** (3). Per arm and cell, average the 2 model seeds, then take the paired difference per generator seed, sign-corrected so positive means the first arm is better (lower NMAE). The interval is mean ± t(0.975, 2) × SD / √3, with t = 4.303. The 90% interval for equivalence uses t(0.95, 2) = 2.920. The 6-fit (generator × model seed) interval is reported beside it as a sensitivity row. The G6 smallest-detectable-difference check assumed 6 independent units, which is optimistic, because the two model seeds share one generated graph. The entity bootstrap of Stage A is **not used** here (the generator seed, not the test-node sample, is the source of replication). Both are changes from Stage A.
 
 **Primary comparisons, per cell (test NMAE).**
 
@@ -104,7 +104,9 @@ Cell 5 (null): each of the eight other arms against SHARE no edges; the question
 
 Cells 6 and 7 (shared map off): relation-aware (SHARE, RGCN, RGAT) against relation-blind (GAT, GraphSAGE), six pairs per cell, equivalence within the cell's δ.
 
-**Relation-aware vs relation-blind with the shared map (cells 1 to 4),** six pairs per cell: SHARE, RGCN, RGAT against GAT, GraphSAGE. Reported as one named contrast, labelled in the same way. Holm is applied within each cell over its own primary list, and the two contrast families are labelled separately. **[CHOOSE]** the exact family composition (the earlier draft's per-cell family sizes of 3, 5, 8 and 9 are not on disk and are not carried over).
+**Relation-aware vs relation-blind with the shared map (cells 1 to 4),** six pairs per cell: SHARE, RGCN, RGAT against GAT, GraphSAGE. Reported as one named contrast, labelled in the same way. Holm's step-down (family-wise level 0.05) is applied separately within each of these families: (a) the five primary comparisons of each signal cell (cells 1 to 4); (b) the six relation-aware vs relation-blind pairs of each of cells 1 to 4. Equivalence labels (null cell, cells 6 and 7, and wherever "equivalent" is reported) are per comparison and unadjusted, as in Stage A. The earlier draft's family sizes are not on disk and are not carried over.
+
+**Fixed margins δ (constants, from the validation gate table in §6; never recomputed from test data):** cell 1 0.0296; cell 2 0.0309; cell 3 0.0357; cell 4 0.0342; cell 5 (null) 0.0296 (smallest signal δ); cell 6 as cell 3 (0.0357); cell 7 as cell 4 (0.0342). The same δ applies to all three generator seeds of a cell.
 
 **Labels** (unchanged from Stage A and AdventureWorks):
 - **Difference** (direction given): Holm-adjusted p < 0.05 and the 95% interval excludes 0.
@@ -134,7 +136,7 @@ All hypotheses come from what each model can represent given the generator. **Th
 ## 10. Exploratory (reported, never promoted)
 
 - GAT and GraphSAGE against every other arm; skew (H7); regime (shared vs distinct) differences.
-- **Mechanism figure [CHOOSE, recommended yes]:** for SHARE and RGAT fits, per-relation attention summaries and (SHARE) the 30 × 10 relation-to-basis coefficients, saved after training. Read-only, no effect on any fit. It shows whether the learned relation weights recover the planted structure. Labelled exploratory. It must be in the pinned commit, with a test.
+- **Mechanism figure (settled 2026-12-25: yes):** for SHARE and RGAT fits, per-relation attention summaries over the **validation** seeds, and for SHARE the relation-to-basis coefficients (60 directed edge types × 10 bases, per layer), saved after training. Read-only, no effect on any fit. It shows whether the learned relation weights recover the planted structure. Labelled exploratory. It must be in the pinned commit, with a test.
 - Validation numbers, seconds per epoch, peak memory, parameter counts.
 
 ## 11. Time budget (ESTIMATE)
@@ -152,12 +154,12 @@ Null and negative results are reported in full: numbers and intervals, no claim 
 ## 14. Disclosure
 
 - The gate, probe and diag2 validation numbers (§6, §8) were seen by the owner and by Claude before this draft. The hypotheses in §8 were written after that.
-- On 2026-12-25 the diag2 batch was started twice by accident. One fit (`R30_uniform_distinct_g0__share__real__s1__map0`) hit a CUDA out-of-memory error because another process held 8.5 GB, and its record was rewritten. All of this is validation-only exploratory data and it does not touch the main run. The runner should refuse to start while another batch is running (**[CHOOSE]**).
+- On 2026-12-25 the diag2 batch was started twice by accident. One fit (`R30_uniform_distinct_g0__share__real__s1__map0`) hit a CUDA out-of-memory error because another process held 8.5 GB, and its record was rewritten. All of this is validation-only exploratory data and it does not touch the main run. The locked runner refuses to start while another batch is running (settled 2026-12-25).
 - GPU runs are not bit-reproducible (§5).
 - Planted data is a development control. HADES v1 and v2 are circular development sets and stay appendix-only.
 
 ## 15. Before locking (owner)
 
-1. Settle the **[CHOOSE]** items: the unit and intervals (§7), the comparison families (§7), the 378 vs 342 fits (§4), the mechanism figure (§10), the runner guard against double start (§14).
+1. All earlier **[CHOOSE]** items were settled on 2026-12-25 (unit and intervals, families, 378 fits, mechanism figure, double-start guard); read §7 and §8 once more before locking.
 2. The locked runner, analysis and tests are committed, `plan("full")` exists in `planted_runner` (today `TYPICAL_HOURS` names it but `plan()` does not define it), and X is set in §2.
 3. Copy this file to `prereg/addendum_planted.md`, commit it, and write `prereg/LOCK_planted` with the sha256 of the committed file. Both are the owner's.
