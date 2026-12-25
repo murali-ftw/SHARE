@@ -44,7 +44,7 @@ OLIST_LOCK = lock.LockSpec("prereg/addendum_olist.md", "prereg/LOCK_olist")
 VAL_START, TEST_START = pd.Timestamp("2018-04-01"), pd.Timestamp("2018-07-01")
 OLIST_TASKS = ("O1", "O2")
 VISIBILITY_OFFSET_S = 0
-FANOUTS: list[int] | None = None  # [SET] per hop, addendum section 5; depth = its length. No gate or main fit runs without it
+FANOUTS: list[int] | None = [10, 5, 3, 3, 3]  # per hop, both stages; from the GPU timing probe (addendum section 5); depth = its length
 GATE_PASSED: tuple[str, ...] | None = None  # [SET] after the gate, before the code commit is pinned; tasks of the main run
 PURCHASE = "order_purchase_timestamp"
 FILES = dict(orders="olist_orders_dataset", order_items="olist_order_items_dataset", products="olist_products_dataset",

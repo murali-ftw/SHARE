@@ -1,5 +1,8 @@
 """spatial.olist_analysis on synthetic predictions only. No Olist label and no test row is read."""
 import json
+import shutil
+from functools import partial
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -68,8 +71,8 @@ def _write(d, y, preds, change=None):
             k = A.fit_key("O2", arm, s)
             np.savez(d / f"{k}.npz", test_ids=np.arange(len(y)), test_pred=p)
             r = dict(dataset="olist", stage="main", task="O2", model=arm[0], mode=arm[1], seed=s, key=k, code_commit="Y",
-                     addendum_sha256="h", test_lock="prereg/LOCK_olist", predictions_file=str(d / f"{k}.npz"),
-                     test_metric=SA.auc(y, p), layer_impl="edgewise", settings=dict(fanouts=FAN),
+                     addendum_sha256="h", test_lock="prereg/LOCK_olist", predictions_file=f"{k}.npz",
+                     test_metric=SA.auc(y, p), val_metric=0.7 + s / 1000, layer_impl="edgewise", settings=dict(fanouts=FAN),
                      device="cpu" if arm[1] == "tabular" else "cuda")
             (d / f"{k}.json").write_text(json.dumps({**r, **(change or {}).get(k, {})}))
 
@@ -197,3 +200,33 @@ def test_sensitivity_tables_are_rendered_without_labels(result):
     for c in (*same, *other, *res["seller_clusters"]["comparisons"]):
         assert "labels" not in c and "p_holm" not in c["seed"] and "p_holm" not in c["boot"]
     json.dumps(res, default=lambda o: o.tolist())
+
+
+@pytest.mark.parametrize("old_records", [False, True])
+def test_analysis_of_records_copied_to_another_folder(tmp_path, monkeypatch, old_records):
+    """main() on a copy of the records and predictions, with the original folder gone. Synthetic labels and predictions."""
+    here, there = tmp_path / "gpu/main", tmp_path / "mac/main"
+    here.mkdir(parents=True)
+    y, preds = synthetic(300, 5)
+    keys = [A.fit_key("O2", arm, s) for arm, by in preds.items() for s in by]
+    _write(here, y, preds, {k: dict(predictions_file=str(here / f"{k}.npz")) for k in keys} if old_records else None)
+    shutil.copytree(here, there)
+    shutil.rmtree(here)
+    ids = np.arange(len(y))
+    monkeypatch.setattr(D, "FANOUTS", FAN)
+    monkeypatch.setattr(D, "GATE_PASSED", ("O2",))
+    monkeypatch.setattr(D, "get_raw", lambda: None)
+    monkeypatch.setattr(A.olist_pin, "check", lambda: None)
+    monkeypatch.setattr(A.lock, "check_unlocked", lambda *a, **k: "h")
+    monkeypatch.setattr(A.lock, "test_table", lambda *a, **k: SimpleNamespace(df=SimpleNamespace(
+        order_id=SimpleNamespace(to_numpy=lambda: ids), label=SimpleNamespace(to_numpy=lambda t: y))))
+    monkeypatch.setattr(A, "seller_clusters", lambda raw, ids: ids // 3)
+    monkeypatch.setattr(A, "rule_labels", lambda raw: {"test": (ids, {k: y for k in A.O2_RULES})})
+    for name in ("analyse", "clustered", "label_rules"):
+        monkeypatch.setattr(A, name, partial(getattr(A, name), n_boot=20))
+    assert A.main(["--runs", str(there), "--md", str(tmp_path / "r.md"), "--json", str(tmp_path / "r.json")]) == 0
+    arms = json.loads((tmp_path / "r.json").read_text())["tasks"][0]["arms"]
+    assert arms["SHARE"]["mean"] == pytest.approx(np.mean([SA.auc(y, p) for p in preds[A.SHARE].values()]))
+    (there / f"{keys[0]}.npz").unlink()
+    with pytest.raises(A.RecordError, match="not next to the record"):
+        A.load_records(there, "O2")

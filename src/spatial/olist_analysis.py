@@ -65,6 +65,11 @@ def load_records(runs: Path, task: str) -> list[dict]:
                 raise RecordError(f"{p.name}: record fields do not match its name or stage")
             if arm[1] != "tabular" and (r.get("layer_impl"), r["settings"]["fanouts"]) != ("edgewise", olist_data.FANOUTS):
                 raise RecordError(f"{p.name}: layer or fanouts are not those of the addendum")
+            # Name only: the predictions lie next to the record. An absolute path (old record) may be another machine's.
+            z = p.parent / Path(r["predictions_file"]).name
+            if not z.exists():
+                raise RecordError(f"{p.name}: predictions file {z.name} is not next to the record")
+            r["predictions_file"] = str(z)
             recs.append(r)
     for k in ("code_commit", "addendum_sha256", "test_lock"):
         vals = {r.get(k) for r in recs}

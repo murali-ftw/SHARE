@@ -209,6 +209,24 @@ def test_device_reaches_every_fit_process_and_records_are_not_mixed(configured, 
         R.main(["--gate", "--device", "cpu" if device == "cuda" else "cuda"])
 
 
+@pytest.mark.parametrize("kind,model,device,want", [("graph", "share", "cuda", ("cuda", 7)), ("graph", "share", "cpu", ("cpu", 7)),
+                                                    ("lgbm", "lgbm_snapshot_agg", "cuda", ("cpu", None))])
+def test_every_record_has_epochs_seconds_and_device(configured, monkeypatch, tmp_path, kind, model, device, want):
+    from spatial import olist_fit
+    monkeypatch.setattr(R, "check_start", lambda stage: {})
+    monkeypatch.setattr(R.AW, "hardware", lambda torch=None: {})
+    monkeypatch.setattr(olist_fit, "fit", lambda *a, device, **k: dict(epochs_run=7, device=device))
+    monkeypatch.setattr(R.olist_lgbm, "fit", lambda *a, **k: dict(best_iteration=40))
+    R.fit_one(dict(task="O1", kind=kind, model=model, mode="real", seed=0, stage="gate"), tmp_path / "x.json", device)
+    rec = json.loads((tmp_path / "x.json").read_text())
+    assert (rec["device"], rec["epochs_trained"]) == want and rec["wall_seconds"] >= 0
+    assert rec["predictions_file"] == "x.npz"
+
+
+def test_fanouts_are_set():
+    assert D.FANOUTS == [10, 5, 3, 3, 3]
+
+
 # ---- the timing probe is also run, on made-up data, in test_olist_device.py
 def test_timing_probe_source():
     src = (ROOT / "scripts/07-olist/olist_timing.py").read_text()

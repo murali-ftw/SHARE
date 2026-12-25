@@ -87,6 +87,7 @@ def check_start(stage: str) -> dict:
 
 
 def fit_one(f: dict, out: Path, device: str = "cpu") -> None:
+    t0 = time.time()
     pre = check_start(f["stage"])
     kw = dict(with_test=f["stage"] == "main", pred_path=out.with_suffix(".npz"))
     if f["kind"] == "lgbm":
@@ -98,7 +99,11 @@ def fit_one(f: dict, out: Path, device: str = "cpu") -> None:
         rec = olist_fit.fit(f["task"], f["model"], f["mode"], f["seed"], olist_data.FANOUTS, device=device,
                             log=lambda s: print(s, file=sys.stderr, flush=True), **kw)
         rec["hardware"] = {**AW.hardware(torch), "device": device}
-    rec.update(key=key(f), stage=f["stage"])
+    rec.update(key=key(f), stage=f["stage"],
+               predictions_file=kw["pred_path"].name,  # in the record's own folder, so that the folder can be moved
+               device=device if f["kind"] == "graph" else "cpu",
+               epochs_trained=rec.get("epochs_run"),  # None for LightGBM, which has trees (best_iteration), not epochs
+               wall_seconds=round(time.time() - t0, 2))  # this process, from its start checks to the end of the fit
     if pre:
         rec.update(head=pre["git_commit"], code_commit=pre["code_commit"], addendum_sha256=pre["addendum_sha256"])
     tmp = out.with_suffix(".tmp")
