@@ -1,0 +1,11 @@
+# SHARE3: SupplyGraph (SCG) inspection. Data-only for now; no model code lives here yet.
+#   /opt/homebrew/opt/python@3.12/bin/python3.12 -m venv venv
+#   source venv/bin/activate && pip install -r requirements.txt
+# Model dependencies (torch and the graph layers) come from the SHARE repo on branch
+# `testing` and are added here only when SCG code is added, after Murali agrees.
+pandas>=2.2.3
+numpy
+scipy
+scikit-learn
+pyarrow
+tqdm
