@@ -1,14 +1,18 @@
 """Planted-graph control: validation-only fits, oracles and gates (B3 to B5). No test split anywhere here.
 
-    python -m spatial.planted_runner fit --cell R30_heavy_distinct_g0 --model share --mode real --seed 0 [--shared-map]
+    python -m spatial.planted_runner fit --cell R30_heavy_distinct_g0 --model share --mode real --seed 0 [--shared-map] [--device cuda]
     python -m spatial.planted_runner oracle --cell R30_heavy_distinct_g0
-    python -m spatial.planted_runner batch --plan gates2 [--dry-run] [--past-checkpoint]
+    python -m spatial.planted_runner batch --plan gates2 [--dry-run] [--past-checkpoint] [--device cuda]
     python -m spatial.planted_runner gates --plan gates2      # gate table from the records (no fits)
 
 Each fit runs in a fresh process (`batch` spawns one per fit). Graph models: train.fit with data=planted.make(cell),
 depth 2 (coverage rule), fanout 10 per hop, every other setting as Stage A. LightGBM arms: snapshot features of the
 node (its constant column and age; the nodes carry no per-node features since the review fix) and, for lgbm_snapshot_agg, the exact as-of one-hop aggregates (count, mean, std per relation),
 as in Stage A's baselines. Records go to runs/planted/<plan>/<key>.json.
+
+--device cuda (default cpu) applies to the graph models; see spatial.devices. LightGBM always runs on the CPU:
+`batch --device cuda` runs those fits on the CPU and says so, `fit --device cuda` refuses them. A batch refuses to
+resume over records made on another device.
 """
 from __future__ import annotations
 
@@ -28,8 +32,9 @@ DEPTH = 2
 MEMORY_STOP_GB = 20.0
 GRAPH_MODELS = ("share", "rgcn", "rgat", "gat", "sage")
 LGBM_MODELS = ("lgbm_snapshot", "lgbm_snapshot_agg")
+DEVICES = ("cpu", "cuda")  # as spatial.devices, which this module must not import (torch)
 MODES = ("real", "shuffled_cohort", "none")
-EXIT_LOCK_SWEEP, EXIT_DISK, EXIT_FAILED, EXIT_MEMORY, EXIT_CHECKPOINT, EXIT_SWEEP_RUNNING = 3, 4, 2, 5, 6, 7
+EXIT_LOCK_SWEEP, EXIT_DISK, EXIT_FAILED, EXIT_MEMORY, EXIT_CHECKPOINT, EXIT_SWEEP_RUNNING, EXIT_DEVICE = 3, 4, 2, 5, 6, 7, 8
 CHECKPOINT_FACTOR = 2  # pause when a batch's elapsed time exceeds 2 x its typical estimate (as the sweep)
 # typical wall-clock hours per plan (from the first gate run, 2026-12-23); the full design's figure goes in the addendum
 TYPICAL_HOURS = {"full": 6.8, "gates1": 1.6, "diag1": 0.7, "timing1": 0.15, "gates2": 1.6, "diag2": 0.7, "timing_rgat": 0.25}
@@ -55,12 +60,13 @@ def graph_settings(shared_map: bool) -> dict:
     return dict(depth_settings(DEPTH), shared_relation_feature_map=bool(shared_map))
 
 
-def fit_graph(cell: str, model: str, mode: str, seed: int, shared_map: bool, pred_path=None) -> dict:
+def fit_graph(cell: str, model: str, mode: str, seed: int, shared_map: bool, pred_path=None, device="cpu") -> dict:
     from . import planted
     from .train import fit
 
     data = planted.make(planted.cell_from_name(cell))
     rec = fit(data[1].name, model, mode, seed, settings=graph_settings(shared_map), data=data, pred_path=pred_path,
+              device=device,
               log=lambda s: print(s, file=sys.stderr, flush=True))
     assert not any("test" in k for k in rec)
     return rec
@@ -74,6 +80,8 @@ def _peak_rss_gb() -> float:
 
 
 def fit_lgbm(cell: str, model: str, seed: int, pred_path=None) -> dict:
+    from importlib.metadata import version
+
     from . import baselines as B
     from . import planted
     from .data import evaluate_split, labels, official_metric, seed_arrays
@@ -97,6 +105,7 @@ def fit_lgbm(cell: str, model: str, seed: int, pred_path=None) -> dict:
     if pred_path is not None:
         np.savez(pred_path, val_ids=ids_va, val_t=t_va, val_pred=p_va)
     return dict(task=task.name, model=model, mode="tabular", seed=seed, metric=metric, data=task.describe(),
+                device="cpu", memory_fraction=None, torch_version=version("torch"), cuda_version=None, gpu_name=None,
                 settings=dict(params=dict(B.LGB_PARAMS, seed=seed), num_boost_round=B.NUM_BOOST_ROUND,
                               early_stopping_rounds=B.EARLY_STOPPING_ROUNDS, with_aggregates=with_agg),
                 best_iteration=bst.best_iteration, n_features=int(X_tr.shape[1]),
@@ -157,9 +166,11 @@ def run_fit(args) -> dict:
     t0 = time.time()
     pred = Path(args.out).with_suffix(".npz") if args.out else None
     if args.model in LGBM_MODELS:
+        if args.device != "cpu":
+            raise ValueError(f"{args.model} runs on the CPU only; --device {args.device} is for the graph models")
         rec = fit_lgbm(args.cell, args.model, args.seed, pred)
     else:
-        rec = fit_graph(args.cell, args.model, args.mode, args.seed, args.shared_map, pred)
+        rec = fit_graph(args.cell, args.model, args.mode, args.seed, args.shared_map, pred, args.device)
     rec["cell"] = args.cell
     rec["shared_map"] = bool(args.shared_map)
     rec["wall_seconds"] = round(time.time() - t0, 2)
@@ -212,11 +223,17 @@ def plan(name: str) -> list[tuple]:
     return out
 
 
-def spawn(fit: tuple, out_dir: Path) -> int:
+def fit_device(fit: tuple, device: str) -> str:
+    """Device of one fit of a batch: LightGBM always runs on the CPU."""
+    return "cpu" if fit[1] in LGBM_MODELS else device
+
+
+def spawn(fit: tuple, out_dir: Path, device: str = "cpu") -> int:
     cell, model, mode, seed, shared = fit
     k = key(*fit)
     cmd = [sys.executable, "-m", "spatial.planted_runner", "fit", "--cell", cell, "--model", model, "--mode", mode,
-           "--seed", str(seed), "--out", str(out_dir / f"{k}.json")] + (["--shared-map"] if shared else [])
+           "--seed", str(seed), "--out", str(out_dir / f"{k}.json")] + (["--shared-map"] if shared else []) + \
+        ["--device", fit_device(fit, device)]
     env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
     with open(out_dir / f"{k}.log", "w") as log:
         return subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, cwd=str(REPO)).returncode
@@ -246,14 +263,17 @@ def sweep_complete(main_repo: Path | None = None) -> bool:
 
 
 def run_batch(name: str, dry_run=False, log=print, spawn_fit=None, now=time.time, past_checkpoint=False,
-              out_root: Path | None = None, lock_present=None, sweep_done=None) -> int:
-    spawn_fit = spawn_fit or spawn
+              out_root: Path | None = None, lock_present=None, sweep_done=None, device: str = "cpu") -> int:
+    spawn_fit = spawn_fit or (lambda f, d: spawn(f, d, device))
     lock_present = lock_present or lock_sweep_present
     sweep_done = sweep_done or sweep_complete
     out_dir = (out_root or OUT) / name
     out_dir.mkdir(parents=True, exist_ok=True)
     fits = plan(name)
     log(f"{name}: {len(fits)} fits")
+    n_lgbm = sum(f[1] in LGBM_MODELS for f in fits)
+    if device != "cpu" and n_lgbm:
+        log(f"--device {device}: the {n_lgbm} LightGBM fits run on the CPU")
     if name in AFTER_SWEEP_PLANS and not dry_run and not sweep_done():
         log("the sweep has not finished (PART_1_DONE and PART_2_DONE): gate fits wait")
         return EXIT_SWEEP_RUNNING
@@ -262,6 +282,10 @@ def run_batch(name: str, dry_run=False, log=print, spawn_fit=None, now=time.time
     for i, f in enumerate(fits):
         k = key(*f)
         if (out_dir / f"{k}.json").exists():
+            made_on = json.loads((out_dir / f"{k}.json").read_text()).get("device", "cpu")
+            if made_on != fit_device(f, device):
+                log(f"{k} was made on {made_on}, this batch asks for {fit_device(f, device)}: not mixing devices")
+                return EXIT_DEVICE
             continue
         if dry_run:
             log(f"  {k}")
@@ -301,6 +325,7 @@ def main(argv=None) -> int:
     f.add_argument("--mode", default="real")
     f.add_argument("--seed", type=int, required=True)
     f.add_argument("--shared-map", action="store_true")
+    f.add_argument("--device", default="cpu", choices=DEVICES)
     f.add_argument("--out", required=True)
     o = sp.add_parser("oracle")
     o.add_argument("--cell", required=True)
@@ -309,6 +334,7 @@ def main(argv=None) -> int:
     b.add_argument("--plan", required=True)
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--past-checkpoint", action="store_true")
+    b.add_argument("--device", default="cpu", choices=DEVICES)
     gt = sp.add_parser("gates")
     gt.add_argument("--plan", default="gates2")
     a = ap.parse_args(argv)
@@ -333,7 +359,7 @@ def main(argv=None) -> int:
 
         print(gate_report(OUT / a.plan, OUT / "oracle"))
         return 0
-    return run_batch(a.plan, a.dry_run, past_checkpoint=a.past_checkpoint)
+    return run_batch(a.plan, a.dry_run, past_checkpoint=a.past_checkpoint, device=a.device)
 
 
 if __name__ == "__main__":

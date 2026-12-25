@@ -131,6 +131,11 @@ class Batch:
     x_cat: dict[str, torch.Tensor]
     edge_index: dict[EdgeType, torch.Tensor]  # [2, E] (src local, dst local)
 
+    def to(self, device) -> "Batch":
+        """The same batch on `device` (on the CPU the tensors themselves, not copies)."""
+        mv = lambda d: {k: v.to(device) for k, v in d.items()}
+        return Batch(self.seed_type, self.num_seeds, mv(self.x_num), mv(self.x_cat), mv(self.edge_index))
+
 
 def collate(sub: Subgraph, feats: dict[str, TableFeatures], graph: TemporalHeteroGraph) -> Batch:
     x_num, x_cat = {}, {}

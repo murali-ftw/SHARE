@@ -67,8 +67,8 @@ class GraphModel(nn.Module):
             for et, ei in batch.edge_index.items():
                 src.append(ei[0] + offs[et[0]])
                 dst.append(ei[1] + offs[et[2]])
-                rel.append(torch.full((ei.shape[1],), self.rel_id[et], dtype=torch.long))
-        cat = lambda a: torch.cat(a) if a else torch.zeros(0, dtype=torch.long)
+                rel.append(torch.full((ei.shape[1],), self.rel_id[et], dtype=torch.long, device=ei.device))
+        cat = lambda a: torch.cat(a) if a else torch.zeros(0, dtype=torch.long, device=h.device)
         return h, cat(src), cat(dst), cat(rel), offs
 
     def encode(self, batch: Batch, use_edges: bool = True) -> torch.Tensor:

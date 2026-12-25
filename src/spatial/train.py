@@ -37,7 +37,7 @@ import numpy as np
 import psutil
 import torch
 
-from . import controls, lock
+from . import controls, devices, lock
 from .data import (METRIC_DIRECTION, STAGE_A_TASKS, TIMING_ONLY_TASKS, evaluate_split, evaluate_test_split,
                    load_dataset, labels, load_task, official_metric, seed_arrays, test_seed_arrays)
 from .features import build_features
@@ -135,25 +135,28 @@ def config_hash(cfg: dict) -> str:
     return hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def predict(model, sampler, feats, graph, seed_type, ids, t, use_edges, rng, bs):
+def predict(model, sampler, feats, graph, seed_type, ids, t, use_edges, rng, bs, device="cpu"):
     model.eval()
     out = []
     with torch.no_grad():
         for s in range(0, len(ids), bs):
             sub = sampler.sample(seed_type, ids[s:s + bs], t[s:s + bs], rng)
-            out.append(model(collate(sub, feats, graph), use_edges=use_edges))
-    return torch.cat(out).numpy()
+            out.append(model(collate(sub, feats, graph).to(device), use_edges=use_edges))
+    return torch.cat(out).cpu().numpy()
 
 
 def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None = None,
         settings: dict | None = None, with_test: bool = False, log=print, pred_path=None, test_lock=None,
-        data=None) -> dict:
+        data=None, device: str = "cpu") -> dict:
     """pred_path: if given, write per-entity predictions (validation at the best epoch, and test
     when with_test) to this .npz, for the entity bootstrap of the addendum.
 
     data: None (default) loads rel-trial and the Stage A task `task_name`, exactly as before. Otherwise a
     (dataset, task) pair from spatial.planted.make: task_name must equal the task's name, and test evaluation
-    is open only under lock.PLANTED (prereg/LOCK_planted), never under LOCK or LOCK_sweep."""
+    is open only under lock.PLANTED (prereg/LOCK_planted), never under LOCK or LOCK_sweep.
+
+    device: "cpu" (default, results unchanged) or "cuda" (spatial.devices: memory fraction first, deterministic
+    algorithms in warn-only mode, warnings and peak GPU memory in the record)."""
     allowed = TEST_LOCKS if data is None else PLANTED_TEST_LOCKS
     if data is not None and getattr(data[1], "name", None) != task_name:
         raise ValueError(f"data holds task {getattr(data[1], 'name', None)}, not {task_name}")
@@ -173,17 +176,17 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
         raise ValueError(f"{task_name} is not a Stage A task")
     if timing_only and with_test:
         raise ValueError("timing-only task")
+    dev = devices.setup(device)  # before every other torch call: the memory fraction must be the first CUDA call
     torch.set_num_threads(S["torch_threads"])
-    torch.use_deterministic_algorithms(True)
+    torch.use_deterministic_algorithms(True, warn_only=dev.is_cuda)
     torch.manual_seed(seed)
-    device = torch.device("cpu")
     rec = dict(task=task_name, model=kind, mode=mode, seed=seed, settings=S, git_commit=git_commit(),
-               versions=versions(), device=str(device), timing_only=timing_only,
+               versions=versions(), device=dev.name, **dev.info, timing_only=timing_only,
                deterministic_algorithms=torch.are_deterministic_algorithms_enabled())
     if data is not None:
         rec["data"] = data[1].describe()
     rec["config_hash"] = config_hash({k: rec[k] for k in ("task", "model", "mode", "seed", "settings")})
-    with PeakRSS() as mem:
+    with PeakRSS() as mem, dev.capture_warnings():
         t0 = time.time()
         if data is None:
             ds = load_dataset()
@@ -205,7 +208,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
         use_edges = mode != "none"
         model = build(kind, feats, graph.edge_types, hidden=S["hidden"], n_layers=S["n_layers"],
                       n_bases=layer_n_bases(kind, S), init_match_bases=S.get("init_match_bases"),
-                      **encoder_kwargs(S, task))
+                      **encoder_kwargs(S, task)).to(dev.device)  # initialised on the CPU for either device
         rec["n_params"] = dict(total=n_params(model), graph_layers=n_params(model, "layers"),
                                encoder=n_params(model, "encoder"), head=n_params(model, "head"))
         opt = torch.optim.AdamW(model.parameters(), lr=S["lr"], weight_decay=S["weight_decay"])
@@ -224,9 +227,9 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
                 if mem.gb > MEMORY_STOP_GB:
                     raise MemoryError(f"stop rule: peak RSS {mem.gb:.2f} GB > {MEMORY_STOP_GB} GB")
                 idx = order[s:s + S["batch_size"]]
-                batch = collate(sampler.sample(task.entity_table, ids_tr[idx], t_tr[idx], rng), feats, graph)
+                batch = collate(sampler.sample(task.entity_table, ids_tr[idx], t_tr[idx], rng), feats, graph).to(dev.device)
                 opt.zero_grad()
-                loss = loss_fn(model(batch, use_edges=use_edges), y_tr[idx])
+                loss = loss_fn(model(batch, use_edges=use_edges), y_tr[idx].to(dev.device))
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), S["clip"])
                 opt.step()
@@ -235,7 +238,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             t_train = time.time() - te
             tv = time.time()
             p = predict(model, sampler, feats, graph, task.entity_table, ids_va, t_va, use_edges,
-                        np.random.default_rng(10_000 + seed), S["eval_batch_size"])
+                        np.random.default_rng(10_000 + seed), S["eval_batch_size"], dev.device)
             if binary:
                 p = 1 / (1 + np.exp(-p))
             val = evaluate_split(task, p, "val")[metric]
@@ -263,7 +266,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             lock.check_unlocked(spec=test_lock)
             ids_te, t_te, _ = test_seed_arrays(graph, task, spec=test_lock)
             p_te = predict(model, sampler, feats, graph, task.entity_table, ids_te, t_te, use_edges,
-                           np.random.default_rng(20_000 + seed), S["eval_batch_size"])
+                           np.random.default_rng(20_000 + seed), S["eval_batch_size"], dev.device)
             if binary:
                 p_te = 1 / (1 + np.exp(-p_te))
             rec["test_metric"] = evaluate_test_split(task, p_te, spec=test_lock)[metric]
@@ -276,6 +279,7 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
             np.savez(pred_path, **arrs)
             rec["predictions_file"] = str(pred_path)
     rec["peak_rss_gb"] = round(mem.gb, 3)
+    rec.update(dev.final_fields())
     return rec
 
 
