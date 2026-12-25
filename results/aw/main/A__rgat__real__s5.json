@@ -1,0 +1,286 @@
+{
+ "task": "A",
+ "model": "rgat",
+ "mode": "real",
+ "seed": 5,
+ "settings": {
+  "hidden": 64,
+  "n_layers": 3,
+  "n_bases": 10,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0,
+  "patience": 4,
+  "max_epochs": 50,
+  "batch_size": 512,
+  "fanouts": [
+   10,
+   10,
+   10
+  ],
+  "eval_batch_size": 1024,
+  "torch_threads": 8
+ },
+ "git_commit": "d55ab582a3e0216f84b39321229f21829873a456",
+ "versions": {
+  "python": "3.11.15",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "torch": "2.15.0",
+  "numpy": "2.4.6",
+  "pandas": "3.1.2",
+  "relbench": "3.1.0",
+  "torch_geometric": "2.8.1",
+  "lightgbm": "4.7.0"
+ },
+ "device": "cpu",
+ "timing_only": false,
+ "deterministic_algorithms": true,
+ "config_hash": "093e9c31b11e8ea2",
+ "seconds_load_and_build": 0.46,
+ "n_params": {
+  "total": 229425,
+  "graph_layers": 165168,
+  "encoder": 64192,
+  "head": 65
+ },
+ "metric": "roc_auc",
+ "epochs_run": 21,
+ "best_epoch": 16,
+ "epochs": [
+  {
+   "epoch": 0,
+   "train_loss": 0.6912029210342562,
+   "val": 0.4959298881964137,
+   "batches": 4,
+   "seconds_train": 0.51,
+   "seconds_val": 0.14,
+   "seconds": 0.65,
+   "rss_gb_so_far": 1.282
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.6735323188414372,
+   "val": 0.4960399620507283,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.414
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.5925645913548887,
+   "val": 0.5479528883903534,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.414
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.39297272500425984,
+   "val": 0.6363605390473894,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.467
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.34841056275595206,
+   "val": 0.6837237460753429,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.59,
+   "rss_gb_so_far": 1.471
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.35787321747095724,
+   "val": 0.7085034673264109,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.59,
+   "rss_gb_so_far": 1.476
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.3122428022969245,
+   "val": 0.7117323003863069,
+   "batches": 4,
+   "seconds_train": 0.49,
+   "seconds_val": 0.14,
+   "seconds": 0.63,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.31844465396343136,
+   "val": 0.7157211672021847,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.30612225033516105,
+   "val": 0.7180982382941697,
+   "batches": 4,
+   "seconds_train": 0.46,
+   "seconds_val": 0.13,
+   "seconds": 0.59,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.30370959125961233,
+   "val": 0.7203311650531238,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.3021753513002651,
+   "val": 0.7203390274712891,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.302717386414483,
+   "val": 0.7216337056625136,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.3004808324340844,
+   "val": 0.7227239609814394,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.3002837795761986,
+   "val": 0.7223884978063854,
+   "batches": 4,
+   "seconds_train": 0.47,
+   "seconds_val": 0.13,
+   "seconds": 0.6,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.2998959830316249,
+   "val": 0.7237984914640346,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.2992536526175575,
+   "val": 0.726681378124656,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.2974594419174558,
+   "val": 0.7302718824201572,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 17,
+   "train_loss": 0.2978158213940133,
+   "val": 0.7297608252394107,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 18,
+   "train_loss": 0.2968967431310962,
+   "val": 0.7284268349573595,
+   "batches": 4,
+   "seconds_train": 0.49,
+   "seconds_val": 0.13,
+   "seconds": 0.62,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 19,
+   "train_loss": 0.2970308099002019,
+   "val": 0.7279760563158805,
+   "batches": 4,
+   "seconds_train": 0.48,
+   "seconds_val": 0.13,
+   "seconds": 0.61,
+   "rss_gb_so_far": 1.645
+  },
+  {
+   "epoch": 20,
+   "train_loss": 0.2944515680246717,
+   "val": 0.7273575460868745,
+   "batches": 4,
+   "seconds_train": 0.49,
+   "seconds_val": 0.13,
+   "seconds": 0.62,
+   "rss_gb_so_far": 1.645
+  }
+ ],
+ "seconds_total": 13.23,
+ "val_metric": 0.7302718824201572,
+ "test_metric": 0.7390613208304565,
+ "addendum_sha256": "92815d19b35c82a68baf0b5968ea5bafa1f614d0bf103a986ce46ed01943fcf6",
+ "test_lock": "prereg/LOCK_aw",
+ "predictions_file": "/Users/muralik/Documents/Programs/SHARE/runs/aw/main/A__rgat__real__s5.npz",
+ "peak_rss_gb": 2.086,
+ "layer_impl": "edgewise",
+ "visibility_offset_s": 0,
+ "hardware": {
+  "device": "cpu",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cpu_count": 14,
+  "torch": "2.15.0",
+  "python": "3.11.15",
+  "gpu": null,
+  "torch_threads": 8,
+  "mps_available": true
+ },
+ "dataset": "adventureworks",
+ "key": "A__rgat__real__s5",
+ "head": "d55ab582a3e0216f84b39321229f21829873a456",
+ "code_commit": "531c0fd73ec9b9bfc940190a3bffe38ff6452d66"
+}

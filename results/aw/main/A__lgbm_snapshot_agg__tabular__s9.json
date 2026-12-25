@@ -1,0 +1,49 @@
+{
+ "dataset": "adventureworks",
+ "task": "A",
+ "model": "lgbm_snapshot_agg",
+ "mode": "tabular",
+ "seed": 9,
+ "metric": "roc_auc",
+ "best_iteration": 15,
+ "n_features": 32,
+ "val_metric": 0.7303845770805268,
+ "settings": {
+  "params": {
+   "learning_rate": 0.05,
+   "num_leaves": 31,
+   "min_data_in_leaf": 20,
+   "feature_fraction": 0.8,
+   "bagging_fraction": 0.8,
+   "bagging_freq": 1,
+   "lambda_l2": 1.0,
+   "max_cat_to_onehot": 4,
+   "seed": 9,
+   "deterministic": true,
+   "force_row_wise": true,
+   "num_threads": 8,
+   "verbose": -1
+  },
+  "num_boost_round": 2000,
+  "early_stopping_rounds": 50,
+  "with_aggregates": true
+ },
+ "test_metric": 0.7487735764096628,
+ "addendum_sha256": "92815d19b35c82a68baf0b5968ea5bafa1f614d0bf103a986ce46ed01943fcf6",
+ "test_lock": "prereg/LOCK_aw",
+ "predictions_file": "/Users/muralik/Documents/Programs/SHARE/runs/aw/main/A__lgbm_snapshot_agg__tabular__s9.npz",
+ "seconds_total": 1.34,
+ "hardware": {
+  "device": "cpu",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cpu_count": 14,
+  "torch": "2.15.0",
+  "python": "3.11.15",
+  "gpu": null
+ },
+ "key": "A__lgbm_snapshot_agg__tabular__s9",
+ "head": "d55ab582a3e0216f84b39321229f21829873a456",
+ "code_commit": "531c0fd73ec9b9bfc940190a3bffe38ff6452d66"
+}

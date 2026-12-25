@@ -1,0 +1,344 @@
+{
+ "task": "A",
+ "model": "share",
+ "mode": "shuffled_global",
+ "seed": 4,
+ "settings": {
+  "hidden": 64,
+  "n_layers": 3,
+  "n_bases": 10,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0,
+  "patience": 4,
+  "max_epochs": 50,
+  "batch_size": 512,
+  "fanouts": [
+   10,
+   10,
+   10
+  ],
+  "eval_batch_size": 1024,
+  "torch_threads": 8
+ },
+ "git_commit": "d55ab582a3e0216f84b39321229f21829873a456",
+ "versions": {
+  "python": "3.11.15",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "torch": "2.15.0",
+  "numpy": "2.4.6",
+  "pandas": "3.1.2",
+  "relbench": "3.1.0",
+  "torch_geometric": "2.8.1",
+  "lightgbm": "4.7.0"
+ },
+ "device": "cpu",
+ "timing_only": false,
+ "deterministic_algorithms": true,
+ "config_hash": "05dae5fc1e7b281a",
+ "seconds_load_and_build": 0.55,
+ "shuffle": [
+  {
+   "relation": "Person_Address.StateProvinceID -> Person_StateProvince",
+   "n_edges": 19614,
+   "pct_endpoint_changed": 89.4718,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Person_StateProvince.TerritoryID -> Sales_SalesTerritory",
+   "n_edges": 181,
+   "pct_endpoint_changed": 69.6133,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_BillOfMaterials.ComponentID -> Production_Product",
+   "n_edges": 2679,
+   "pct_endpoint_changed": 98.6189,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_BillOfMaterials.ProductAssemblyID -> Production_Product",
+   "n_edges": 2576,
+   "pct_endpoint_changed": 99.5342,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_Product.ProductModelID -> Production_ProductModel",
+   "n_edges": 295,
+   "pct_endpoint_changed": 98.9831,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_Product.ProductSubcategoryID -> Production_ProductSubcategory",
+   "n_edges": 295,
+   "pct_endpoint_changed": 92.2034,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_ProductSubcategory.ProductCategoryID -> Production_ProductCategory",
+   "n_edges": 37,
+   "pct_endpoint_changed": 72.973,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_TransactionHistory.ProductID -> Production_Product",
+   "n_edges": 113443,
+   "pct_endpoint_changed": 99.1211,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_WorkOrder.ProductID -> Production_Product",
+   "n_edges": 72591,
+   "pct_endpoint_changed": 99.0274,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_WorkOrderRouting.LocationID -> Production_Location",
+   "n_edges": 67131,
+   "pct_endpoint_changed": 69.5342,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Production_WorkOrderRouting.WorkOrderID -> Production_WorkOrder",
+   "n_edges": 67131,
+   "pct_endpoint_changed": 99.997,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_ProductVendor.BusinessEntityID -> Purchasing_Vendor",
+   "n_edges": 460,
+   "pct_endpoint_changed": 97.8261,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_ProductVendor.ProductID -> Production_Product",
+   "n_edges": 460,
+   "pct_endpoint_changed": 99.3478,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_PurchaseOrderDetail.ProductID -> Production_Product",
+   "n_edges": 8845,
+   "pct_endpoint_changed": 99.4008,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_PurchaseOrderDetail.PurchaseOrderID -> Purchasing_PurchaseOrderHeader",
+   "n_edges": 8845,
+   "pct_endpoint_changed": 99.9435,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_PurchaseOrderHeader.EmployeeID -> HumanResources_Employee",
+   "n_edges": 4012,
+   "pct_endpoint_changed": 91.1266,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_PurchaseOrderHeader.ShipMethodID -> Purchasing_ShipMethod",
+   "n_edges": 4012,
+   "pct_endpoint_changed": 74.0528,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Purchasing_PurchaseOrderHeader.VendorID -> Purchasing_Vendor",
+   "n_edges": 4012,
+   "pct_endpoint_changed": 98.679,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_Customer.StoreID -> Sales_Store",
+   "n_edges": 1336,
+   "pct_endpoint_changed": 99.9251,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_Customer.TerritoryID -> Sales_SalesTerritory",
+   "n_edges": 19820,
+   "pct_endpoint_changed": 84.218,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderDetail.ProductID -> Production_Product",
+   "n_edges": 121317,
+   "pct_endpoint_changed": 98.9927,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderDetail.SalesOrderID -> Sales_SalesOrderHeader",
+   "n_edges": 121317,
+   "pct_endpoint_changed": 99.9843,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderDetail.SpecialOfferProductKey -> Sales_SpecialOfferProduct",
+   "n_edges": 121317,
+   "pct_endpoint_changed": 98.9573,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.BillToAddressID -> Person_Address",
+   "n_edges": 31465,
+   "pct_endpoint_changed": 99.9841,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.CreditCardID -> Sales_CreditCard",
+   "n_edges": 30334,
+   "pct_endpoint_changed": 99.9934,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.CurrencyRateID -> Sales_CurrencyRate",
+   "n_edges": 13976,
+   "pct_endpoint_changed": 99.9284,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.CustomerID -> Sales_Customer",
+   "n_edges": 31465,
+   "pct_endpoint_changed": 99.9968,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.SalesPersonID -> Sales_SalesPerson",
+   "n_edges": 3806,
+   "pct_endpoint_changed": 91.3032,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.ShipMethodID -> Purchasing_ShipMethod",
+   "n_edges": 31465,
+   "pct_endpoint_changed": 21.2999,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.ShipToAddressID -> Person_Address",
+   "n_edges": 31465,
+   "pct_endpoint_changed": 99.9936,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesOrderHeader.TerritoryID -> Sales_SalesTerritory",
+   "n_edges": 31465,
+   "pct_endpoint_changed": 84.888,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesPerson.BusinessEntityID -> HumanResources_Employee",
+   "n_edges": 17,
+   "pct_endpoint_changed": 100.0,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SalesPerson.TerritoryID -> Sales_SalesTerritory",
+   "n_edges": 14,
+   "pct_endpoint_changed": 85.7143,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SpecialOfferProduct.ProductID -> Production_Product",
+   "n_edges": 538,
+   "pct_endpoint_changed": 99.6283,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_SpecialOfferProduct.SpecialOfferID -> Sales_SpecialOffer",
+   "n_edges": 538,
+   "pct_endpoint_changed": 67.2862,
+   "degree_distribution_identical": true
+  },
+  {
+   "relation": "Sales_Store.SalesPersonID -> Sales_SalesPerson",
+   "n_edges": 701,
+   "pct_endpoint_changed": 91.8688,
+   "degree_distribution_identical": true
+  }
+ ],
+ "n_params": {
+  "total": 202161,
+  "graph_layers": 137904,
+  "encoder": 64192,
+  "head": 65
+ },
+ "metric": "roc_auc",
+ "epochs_run": 5,
+ "best_epoch": 0,
+ "epochs": [
+  {
+   "epoch": 0,
+   "train_loss": 0.690847901943971,
+   "val": 0.5551627258479618,
+   "batches": 4,
+   "seconds_train": 0.38,
+   "seconds_val": 0.11,
+   "seconds": 0.49,
+   "rss_gb_so_far": 0.763
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.6629895700111799,
+   "val": 0.5253353321347514,
+   "batches": 4,
+   "seconds_train": 0.35,
+   "seconds_val": 0.09,
+   "seconds": 0.45,
+   "rss_gb_so_far": 1.028
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.5468848026182656,
+   "val": 0.5097782273916166,
+   "batches": 4,
+   "seconds_train": 0.34,
+   "seconds_val": 0.1,
+   "seconds": 0.43,
+   "rss_gb_so_far": 1.045
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.35750817012132885,
+   "val": 0.5108684827105424,
+   "batches": 4,
+   "seconds_train": 0.36,
+   "seconds_val": 0.09,
+   "seconds": 0.45,
+   "rss_gb_so_far": 1.057
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.39096666619261605,
+   "val": 0.5184530954340317,
+   "batches": 4,
+   "seconds_train": 0.34,
+   "seconds_val": 0.09,
+   "seconds": 0.43,
+   "rss_gb_so_far": 1.057
+  }
+ ],
+ "seconds_total": 2.8,
+ "val_metric": 0.5551627258479618,
+ "test_metric": 0.5912674172395329,
+ "addendum_sha256": "92815d19b35c82a68baf0b5968ea5bafa1f614d0bf103a986ce46ed01943fcf6",
+ "test_lock": "prereg/LOCK_aw",
+ "predictions_file": "/Users/muralik/Documents/Programs/SHARE/runs/aw/main/A__share__shuffled_global__s4.npz",
+ "peak_rss_gb": 1.743,
+ "layer_impl": "edgewise",
+ "visibility_offset_s": 0,
+ "hardware": {
+  "device": "cpu",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cpu_count": 14,
+  "torch": "2.15.0",
+  "python": "3.11.15",
+  "gpu": null,
+  "torch_threads": 8,
+  "mps_available": true
+ },
+ "dataset": "adventureworks",
+ "key": "A__share__shuffled_global__s4",
+ "head": "d55ab582a3e0216f84b39321229f21829873a456",
+ "code_commit": "531c0fd73ec9b9bfc940190a3bffe38ff6452d66"
+}

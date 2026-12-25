@@ -1,0 +1,13 @@
+{"epoch": 0, "train_loss": 0.6910945411658245, "val": 0.552649372841111, "batches": 4, "seconds_train": 0.48, "seconds_val": 0.14, "seconds": 0.62, "rss_gb_so_far": 1.176}
+{"epoch": 1, "train_loss": 0.6693998785977144, "val": 0.6936199097394394, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.26}
+{"epoch": 2, "train_loss": 0.5637052267807612, "val": 0.7103327899528779, "batches": 4, "seconds_train": 0.46, "seconds_val": 0.12, "seconds": 0.58, "rss_gb_so_far": 1.44}
+{"epoch": 3, "train_loss": 0.3571700032047381, "val": 0.7062181244463547, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 4, "train_loss": 0.3508933006153266, "val": 0.7193378795582369, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 5, "train_loss": 0.3399016293799799, "val": 0.7227056153390536, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 6, "train_loss": 0.3073448985193056, "val": 0.723520686022193, "batches": 4, "seconds_train": 0.47, "seconds_val": 0.12, "seconds": 0.59, "rss_gb_so_far": 1.466}
+{"epoch": 7, "train_loss": 0.3164044133630194, "val": 0.7233215047620046, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 8, "train_loss": 0.3043747448679515, "val": 0.7257509919750919, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 9, "train_loss": 0.3066989618465171, "val": 0.7241287130269786, "batches": 4, "seconds_train": 0.45, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 10, "train_loss": 0.3031298087140102, "val": 0.7255753979693995, "batches": 4, "seconds_train": 0.44, "seconds_val": 0.12, "seconds": 0.57, "rss_gb_so_far": 1.466}
+{"epoch": 11, "train_loss": 0.3028543684265055, "val": 0.723780145821649, "batches": 4, "seconds_train": 0.47, "seconds_val": 0.13, "seconds": 0.6, "rss_gb_so_far": 1.466}
+{"epoch": 12, "train_loss": 0.2993186256433429, "val": 0.7236779343854997, "batches": 4, "seconds_train": 0.49, "seconds_val": 0.13, "seconds": 0.61, "rss_gb_so_far": 1.466}

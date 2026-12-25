@@ -1,0 +1,206 @@
+{
+ "task": "A",
+ "model": "rgcn",
+ "mode": "real",
+ "seed": 2,
+ "settings": {
+  "hidden": 64,
+  "n_layers": 3,
+  "n_bases": 10,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0,
+  "patience": 4,
+  "max_epochs": 50,
+  "batch_size": 512,
+  "fanouts": [
+   10,
+   10,
+   10
+  ],
+  "eval_batch_size": 1024,
+  "torch_threads": 8
+ },
+ "git_commit": "d55ab582a3e0216f84b39321229f21829873a456",
+ "versions": {
+  "python": "3.11.15",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "torch": "2.15.0",
+  "numpy": "2.4.6",
+  "pandas": "3.1.2",
+  "relbench": "3.1.0",
+  "torch_geometric": "2.8.1",
+  "lightgbm": "4.7.0"
+ },
+ "device": "cpu",
+ "timing_only": false,
+ "deterministic_algorithms": true,
+ "config_hash": "388868de7618543d",
+ "seconds_load_and_build": 0.46,
+ "n_params": {
+  "total": 201777,
+  "graph_layers": 137520,
+  "encoder": 64192,
+  "head": 65
+ },
+ "metric": "roc_auc",
+ "epochs_run": 13,
+ "best_epoch": 8,
+ "epochs": [
+  {
+   "epoch": 0,
+   "train_loss": 0.689911253799195,
+   "val": 0.6845361959524271,
+   "batches": 4,
+   "seconds_train": 0.29,
+   "seconds_val": 0.11,
+   "seconds": 0.39,
+   "rss_gb_so_far": 0.959
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.6420737096932081,
+   "val": 0.6629328916401529,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.233
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.45415376202293856,
+   "val": 0.6746216866459448,
+   "batches": 4,
+   "seconds_train": 0.26,
+   "seconds_val": 0.09,
+   "seconds": 0.35,
+   "rss_gb_so_far": 1.242
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.32456506969108423,
+   "val": 0.7403515025081114,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.244
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.3272639520923936,
+   "val": 0.7539718315765197,
+   "batches": 4,
+   "seconds_train": 0.26,
+   "seconds_val": 0.09,
+   "seconds": 0.35,
+   "rss_gb_so_far": 1.253
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.2777867136821906,
+   "val": 0.7661035428056253,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.271
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.2595683805240217,
+   "val": 0.7738716119529723,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.301
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.23094463737578214,
+   "val": 0.7750142833930004,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.312
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.21429533157308825,
+   "val": 0.7756642432946677,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.361
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.19939265382844348,
+   "val": 0.7739083032377438,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.361
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.18966973853310304,
+   "val": 0.7667220530346314,
+   "batches": 4,
+   "seconds_train": 0.26,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.398
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.1799661670153384,
+   "val": 0.7606522662109959,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.4
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.17400857947486884,
+   "val": 0.7600809304909818,
+   "batches": 4,
+   "seconds_train": 0.25,
+   "seconds_val": 0.09,
+   "seconds": 0.34,
+   "rss_gb_so_far": 1.401
+  }
+ ],
+ "seconds_total": 4.97,
+ "val_metric": 0.7756642432946677,
+ "test_metric": 0.778626615015041,
+ "addendum_sha256": "92815d19b35c82a68baf0b5968ea5bafa1f614d0bf103a986ce46ed01943fcf6",
+ "test_lock": "prereg/LOCK_aw",
+ "predictions_file": "/Users/muralik/Documents/Programs/SHARE/runs/aw/main/A__rgcn__real__s2.npz",
+ "peak_rss_gb": 1.763,
+ "layer_impl": "edgewise",
+ "visibility_offset_s": 0,
+ "hardware": {
+  "device": "cpu",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cpu_count": 14,
+  "torch": "2.15.0",
+  "python": "3.11.15",
+  "gpu": null,
+  "torch_threads": 8,
+  "mps_available": true
+ },
+ "dataset": "adventureworks",
+ "key": "A__rgcn__real__s2",
+ "head": "d55ab582a3e0216f84b39321229f21829873a456",
+ "code_commit": "531c0fd73ec9b9bfc940190a3bffe38ff6452d66"
+}

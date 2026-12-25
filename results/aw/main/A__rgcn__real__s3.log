@@ -1,0 +1,12 @@
+{"epoch": 0, "train_loss": 0.6900930715659295, "val": 0.6207221893165462, "batches": 4, "seconds_train": 0.28, "seconds_val": 0.1, "seconds": 0.39, "rss_gb_so_far": 0.925}
+{"epoch": 1, "train_loss": 0.6438818873574355, "val": 0.6387218853030439, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.17}
+{"epoch": 2, "train_loss": 0.4634129949709313, "val": 0.6463903638202966, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.211}
+{"epoch": 3, "train_loss": 0.3130615801774254, "val": 0.7014901903229357, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.211}
+{"epoch": 4, "train_loss": 0.34250247126615113, "val": 0.7399636232119551, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.215}
+{"epoch": 5, "train_loss": 0.2997789047058665, "val": 0.7497444714096267, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.215}
+{"epoch": 6, "train_loss": 0.2838144436718526, "val": 0.761438508027529, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.215}
+{"epoch": 7, "train_loss": 0.2583031525872048, "val": 0.7705693963235333, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.215}
+{"epoch": 8, "train_loss": 0.2348445587984209, "val": 0.7688868388361525, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.275}
+{"epoch": 9, "train_loss": 0.21041658305666883, "val": 0.7627331862187534, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.275}
+{"epoch": 10, "train_loss": 0.1928056604675971, "val": 0.7575125405569737, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.275}
+{"epoch": 11, "train_loss": 0.17995532619842974, "val": 0.75362326437119, "batches": 4, "seconds_train": 0.25, "seconds_val": 0.09, "seconds": 0.34, "rss_gb_so_far": 1.276}
