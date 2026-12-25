@@ -1,6 +1,6 @@
 # SCG use cases (draft, nothing locked)
 
-Status: draft written 2026-12-25. No model has been run. Labels were counted on train and validation days only (inspection on 41 series, then rerun on 40 products, see [progress.md](progress.md)). All five tasks go to the validation gate. No task is chosen because it favours any model.
+Status: CLOSED 2026-12-25 at the validation gate: all five tasks fail, no test label opened (decision 20). Draft written 2026-12-25. Labels were counted on train and validation days only (inspection on 41 series, then rerun on 40 products, see [progress.md](progress.md)). All five tasks go to the validation gate. No task is chosen because it favours any model.
 
 Purpose: test whether a relation-aware graph encoder (SHARE, RGCN, RGAT) adds signal beyond (a) no edges, (b) shuffled edges and (c) a tabular model with neighbour aggregates, on a small real supply-chain graph. The benchmark is a pure representation-learner benchmark with no use-case heads. Null and negative results are reported. SCG has 4 relation families, so it supports the "does the graph help" question, not the shared-basis question.
 

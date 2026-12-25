@@ -103,6 +103,10 @@ Run from the SHARE repo root (branch `testing`):
 
 Passing rule (decision 15): SHARE real beats SHARE no edges by more than 2 times the larger seed SD, and |LightGBM+agg - SHARE real| exceeds 2 times the SD of SHARE real. Failed tasks are reported "no usable signal".
 
-## Step 10 onward (not started)
+## Step 10: gate result and closure (2026-12-25)
 
-Read the gate verdicts, list failed tasks in `GATE_EXCLUDED` in `scg_data.py`, decide whether fits save attention and basis summaries (open, must be settled before the pin), pin the second code commit, write the SCG addendum with the hypotheses written in advance, Murali writes `LOCK_scg`, main run (90 fits per surviving task), analysis.
+Gate finished 15:40 IST (150 fits, all exit 0). All five tasks fail rule (a): no gain from real edges over no edges (worse on T1, T3, T4, T5; T2 +0.0105 against a threshold of 0.0384). LightGBM with aggregates beats SHARE on all five. Verdict: no usable signal on any task. Murali closed SCG (decision 20). No test label opened, no main run, no addendum, no `LOCK_scg`.
+
+Remaining SCG work: commit `docs/06-supplygraph/gates.md` in the SHARE repo; set all five tasks in `GATE_EXCLUDED` in `scg_data.py`; report the gate table in the appendix; email the authors about the licence only if SCG data appear in the paper.
+
+Next study: synthetic planted-graph control in SHARE4 (see `SHARE4/docs/synth/`).

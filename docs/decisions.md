@@ -30,9 +30,13 @@ Each entry is dated. "Decided" items go into the SCG addendum before any lock. N
 
 19. **2026-12-25:** the existing AdventureWorks test `test_test_split_locked` (tests/aw/test_aw_loader.py) expects a refusal, but `prereg/LOCK_aw` now exists, so it loaded the test labels of AW task D into memory. Nothing was printed or computed, and D left the plan at the validation gate, so no test number from D exists. Fix: add the "skip if the lock exists" guard that other AW tests have. Until then, do not run `tests/aw`. No SCG test labels were read.
 
+### Closed
+
+20. **SCG closed at the validation gate** (Murali, 2026-12-25). All five tasks fail the gate of item 15 on validation (150 fits, seeds 0-9, report in the SHARE repository at `docs/06-supplygraph/gates.md`). Rule (a) fails everywhere: SHARE on real edges does not beat SHARE with no edges by more than 2 times the larger seed SD (T1 AUC 0.9177 vs 0.9197; T2 0.8063 vs 0.7958; NMAE real vs no edges T3 0.685 vs 0.632, T4 0.765 vs 0.635, T5 0.508 vs 0.381; real is worse on T1, T3, T4 and T5). Rule (b): LightGBM with aggregates beats SHARE real on all five (T3 to T5 beyond the threshold). All five are "no usable signal"; no SCG test label is opened and no main run is done. Thresholds, arms and tasks are not changed after seeing these numbers. The wording stays: inconclusive, not evidence that the graph carries no signal. Not claimed: that supply-chain links are useless. Hypothesis, not tested: small data (about 4,800 training rows, 40 products), a near-complete graph (88% of product pairs linked) and a one-day horizon with strong own-history features leave little for the graph. A validation-only comparison of RGCN, RGAT, GAT and GraphSAGE was offered and not run. The gate results are reported in the appendix as a validation-only result.
+
 ### Open
 
 1. **Licence:** Zenodo says CC BY 4.0, GitHub says LGPL-2.1. Check before the paper cites the data.
-2. **Where the SCG code lives:** not decided. Murali decides.
-3. **Attention and basis recording:** whether each SHARE, RGAT and RGCN fit saves per-relation attention summaries and the SHARE basis coefficients. Murali decides before the code commit is pinned.
+2. **Where the SCG code lives:** decided, plan B (SHARE branch `testing`). SCG is closed, see item 20.
+3. **Attention and basis recording:** moved to the synthetic study (SHARE4). Whether each SHARE, RGAT and RGCN fit saves per-relation attention summaries and the SHARE basis coefficients. Murali decides before the code commit is pinned.
 4. **Relation types:** 4 families, below the 20 directed types set for the basis question. SCG is a supporting dataset for the graph-versus-controls question.
