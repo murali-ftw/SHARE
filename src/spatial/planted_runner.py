@@ -2,7 +2,7 @@
 
     python -m spatial.planted_runner fit --cell R30_heavy_distinct_g0 --model share --mode real --seed 0 [--shared-map] [--device cuda]
     python -m spatial.planted_runner oracle --cell R30_heavy_distinct_g0
-    python -m spatial.planted_runner batch --plan gates2 [--dry-run] [--past-checkpoint] [--device cuda]
+    python -m spatial.planted_runner batch --plan gates2 [--dry-run] [--past-checkpoint] [--device cuda] [--sweep-finished]
     python -m spatial.planted_runner gates --plan gates2      # gate table from the records (no fits)
 
 Each fit runs in a fresh process (`batch` spawns one per fit). Graph models: train.fit with data=planted.make(cell),
@@ -13,6 +13,9 @@ as in Stage A's baselines. Records go to runs/planted/<plan>/<key>.json.
 --device cuda (default cpu) applies to the graph models; see spatial.devices. LightGBM always runs on the CPU:
 `batch --device cuda` runs those fits on the CPU and says so, `fit --device cuda` refuses them. A batch refuses to
 resume over records made on another device.
+
+--sweep-finished (batch, default off): the owner confirms that the basis-count sweep has finished, so the two sweep
+checks are skipped (needed where the SHARE repository is absent). Every other check stays.
 """
 from __future__ import annotations
 
@@ -40,6 +43,7 @@ CHECKPOINT_FACTOR = 2  # pause when a batch's elapsed time exceeds 2 x its typic
 TYPICAL_HOURS = {"full": 6.8, "gates1": 1.6, "diag1": 0.7, "timing1": 0.15, "gates2": 1.6, "diag2": 0.7, "timing_rgat": 0.25}
 # plans that rerun gate fits: only after the sweep has finished (owner instruction, 2026-12-23)
 AFTER_SWEEP_PLANS = ("gates2", "diag2")
+SWEEP_FINISHED_LINE = "sweep finished: confirmed by the owner (--sweep-finished)"
 R_GRID = 30
 # cells of the grid (B3): (skew, regime); null is heavy only
 CELLS = (("uniform", "shared"), ("uniform", "distinct"), ("heavy", "shared"), ("heavy", "distinct"), ("heavy", "null"))
@@ -266,10 +270,15 @@ def sweep_complete(main_repo: Path | None = None) -> bool:
 
 
 def run_batch(name: str, dry_run=False, log=print, spawn_fit=None, now=time.time, past_checkpoint=False,
-              out_root: Path | None = None, lock_present=None, sweep_done=None, device: str = "cpu") -> int:
+              out_root: Path | None = None, lock_present=None, sweep_done=None, device: str = "cpu",
+              sweep_finished=False) -> int:
     spawn_fit = spawn_fit or (lambda f, d: spawn(f, d, device))
     lock_present = lock_present or lock_sweep_present
     sweep_done = sweep_done or sweep_complete
+    if sweep_finished:
+        sweep_done = lambda: True
+        if not dry_run:
+            log(SWEEP_FINISHED_LINE)
     out_dir = (out_root or OUT) / name
     out_dir.mkdir(parents=True, exist_ok=True)
     fits = plan(name)
@@ -338,6 +347,8 @@ def main(argv=None) -> int:
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--past-checkpoint", action="store_true")
     b.add_argument("--device", default="cpu", choices=DEVICES)
+    b.add_argument("--sweep-finished", action="store_true",
+                   help="the owner confirms that the basis-count sweep has finished: skip the sweep checks")
     gt = sp.add_parser("gates")
     gt.add_argument("--plan", default="gates2")
     a = ap.parse_args(argv)
@@ -362,7 +373,8 @@ def main(argv=None) -> int:
 
         print(gate_report(OUT / a.plan, OUT / "oracle"))
         return 0
-    return run_batch(a.plan, a.dry_run, past_checkpoint=a.past_checkpoint, device=a.device)
+    return run_batch(a.plan, a.dry_run, past_checkpoint=a.past_checkpoint, device=a.device,
+                     sweep_finished=a.sweep_finished)
 
 
 if __name__ == "__main__":

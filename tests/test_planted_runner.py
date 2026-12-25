@@ -110,3 +110,79 @@ def test_g7_fails_when_lgbm_snapshot_beats_the_mean_by_more_than_delta():
     assert all(not res["cells"][c]["gates"]["G7"] for c in G.SIGNAL)
     res = G.evaluate_gates(*_records(lgbm_null=0.70))
     assert not res["cells"][G.NULL]["gates"]["G7"]
+
+
+# ---- --sweep-finished ------------------------------------------------------------------------------------------
+def _batch(root, plan, **kw):
+    """run_batch with an incomplete sweep and LOCK_sweep present -> (exit code, log lines, keys of the fits run)."""
+    lines, ran = [], []
+    fake = _fake_spawn(0, [0])
+
+    def spawn(f, out_dir):
+        ran.append(P.key(*f))
+        return fake(f, out_dir)
+
+    args = dict(out_root=root, log=lines.append, sweep_done=lambda: False, lock_present=lambda: True, spawn_fit=spawn)
+    return P.run_batch(plan, **{**args, **kw}), lines, ran
+
+
+def test_gates2_without_the_flag_still_waits_for_the_sweep(tmp_path):
+    rc, lines, ran = _batch(tmp_path, "gates2")
+    assert rc == P.EXIT_SWEEP_RUNNING == 7 and not ran and P.SWEEP_FINISHED_LINE not in lines
+
+
+def test_gates2_with_the_flag_runs_every_fit_and_logs_it_once(tmp_path):
+    rc, lines, ran = _batch(tmp_path, "gates2", sweep_finished=True)
+    assert rc == 0 and ran == [P.key(*f) for f in P.plan("gates2")]
+    assert P.SWEEP_FINISHED_LINE == "sweep finished: confirmed by the owner (--sweep-finished)"
+    assert lines[0] == P.SWEEP_FINISHED_LINE and lines.count(P.SWEEP_FINISHED_LINE) == 1
+
+
+def test_the_flag_does_not_change_a_plan_outside_after_sweep_plans(tmp_path):
+    name = "timing1"
+    assert name not in P.AFTER_SWEEP_PLANS
+    out = {}
+    for flag in (False, True):  # sweep complete: the flag may only add its log line
+        out[flag] = _batch(tmp_path / str(flag), name, sweep_finished=flag, sweep_done=lambda: True, now=lambda: 0.0)
+    assert out[False][0] == out[True][0] == 0
+    assert out[False][2] == out[True][2] == [P.key(*f) for f in P.plan(name)]
+    assert out[True][1] == [P.SWEEP_FINISHED_LINE] + out[False][1]
+    records = [{p.name: p.read_text() for p in (tmp_path / str(flag) / name).iterdir()} for flag in (False, True)]
+    assert records[0] == records[1]
+    # sweep incomplete and LOCK_sweep present: paused without the flag, not with it
+    assert _batch(tmp_path / "a", name)[0] == P.EXIT_LOCK_SWEEP
+    assert _batch(tmp_path / "b", name, sweep_finished=True)[0] == 0
+
+
+@pytest.mark.parametrize("name", ["gates2", "timing1"])
+def test_dry_run_is_the_same_with_and_without_the_flag(tmp_path, name):
+    a, b = [_batch(tmp_path, name, dry_run=True, sweep_finished=flag) for flag in (False, True)]
+    assert a == b and a[0] == 0 and not a[2]
+
+
+def test_the_flag_keeps_the_other_checks(tmp_path, monkeypatch):
+    import shutil
+    import types
+
+    first = P.key(*P.plan("gates2")[0])
+    (tmp_path / "device" / "gates2").mkdir(parents=True)
+    (tmp_path / "device" / "gates2" / f"{first}.json").write_text(_json.dumps(dict(device="cpu")))
+    assert _batch(tmp_path / "device", "gates2", sweep_finished=True, device="cuda")[0] == P.EXIT_DEVICE
+    clock = iter([0.0] + [1e9] * 10)
+    assert _batch(tmp_path / "time", "gates2", sweep_finished=True, now=lambda: next(clock))[0] == P.EXIT_CHECKPOINT
+
+    def big(f, out_dir):
+        (out_dir / f"{P.key(*f)}.json").write_text(_json.dumps(dict(val_metric=0.5, peak_rss_gb=P.MEMORY_STOP_GB + 1)))
+        return 0
+
+    assert _batch(tmp_path / "memory", "gates2", sweep_finished=True, spawn_fit=big)[0] == P.EXIT_MEMORY
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: types.SimpleNamespace(free=0))
+    assert _batch(tmp_path / "disk", "gates2", sweep_finished=True)[0] == P.EXIT_DISK
+
+
+@pytest.mark.parametrize("args, want", [([], False), (["--sweep-finished"], True)])
+def test_the_flag_is_off_by_default_on_the_command_line(monkeypatch, args, want):
+    seen = {}
+    monkeypatch.setattr(P, "run_batch", lambda *a, **kw: seen.update(kw) or 0)
+    assert P.main(["batch", "--plan", "gates2", *args]) == 0
+    assert seen["sweep_finished"] is want
