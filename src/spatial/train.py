@@ -139,9 +139,50 @@ def predict(model, sampler, feats, graph, seed_type, ids, t, use_edges, rng, bs,
     return torch.cat(out).cpu().numpy()
 
 
+MECH_KINDS = ("share", "rgat")
+
+
+class RelationAttention:
+    """Mean attention weight per directed edge type and layer, accumulated over every forward pass made while the
+    hooks are on (the ported layers keep only the last batch's alpha). Read-only: the hooks return nothing."""
+
+    def __init__(self, model, n_rel: int):
+        self.model, L = model, len(model.layers)
+        self.total, self.count = np.zeros((L, n_rel)), np.zeros((L, n_rel), dtype=np.int64)
+
+    def __enter__(self):
+        self.handles = [layer.register_forward_hook(self._hook(i)) for i, layer in enumerate(self.model.layers)]
+        return self
+
+    def __exit__(self, *a):
+        for h in self.handles:
+            h.remove()
+
+    def _hook(self, i):
+        def hook(layer, args, output):
+            rel, n = args[3].cpu().numpy(), self.total.shape[1]
+            self.total[i] += np.bincount(rel, weights=layer.alpha.cpu().numpy().astype(np.float64), minlength=n)
+            self.count[i] += np.bincount(rel, minlength=n)
+        return hook
+
+    def mean(self) -> np.ndarray:
+        """[layer, relation]; NaN where no edge of the type was seen."""
+        return np.divide(self.total, self.count, out=np.full(self.total.shape, np.nan), where=self.count > 0)
+
+
+def save_mechanism(path, model, kind: str, edge_types: list, run_validation) -> None:
+    """Exploratory mechanism summaries of the trained model: run_validation() scores the validation seeds."""
+    with RelationAttention(model, len(edge_types)) as att:
+        run_validation()
+    arrs = dict(relations=np.array(["|".join(et) for et in edge_types]), attention_mean=att.mean(), edge_count=att.count)
+    if kind == "share":  # relation-to-basis coefficients [layer, relation, basis]
+        arrs["basis_coef"] = np.stack([layer.coef.detach().cpu().numpy() for layer in model.layers])
+    np.savez(path, **arrs)
+
+
 def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None = None,
         settings: dict | None = None, with_test: bool = False, log=print, pred_path=None, test_lock=None,
-        data=None, device: str = "cpu") -> dict:
+        data=None, device: str = "cpu", mech_path=None) -> dict:
     """pred_path: if given, write per-entity predictions (validation at the best epoch, and test
     when with_test) to this .npz, for the entity bootstrap of the addendum.
 
@@ -150,7 +191,10 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
     is open only under lock.PLANTED (prereg/LOCK_planted), never under LOCK or LOCK_sweep.
 
     device: "cpu" (default, results unchanged) or "cuda" (spatial.devices: memory fraction first, deterministic
-    algorithms in warn-only mode, warnings and peak GPU memory in the record)."""
+    algorithms in warn-only mode, warnings and peak GPU memory in the record).
+
+    mech_path: None (default) or a .npz path for the mechanism summaries (SHARE and RGAT, on the validation seeds,
+    best epoch). They are computed after everything else, so no metric or prediction depends on them."""
     allowed = TEST_LOCKS if data is None else PLANTED_TEST_LOCKS
     if data is not None and getattr(data[1], "name", None) != task_name:
         raise ValueError(f"data holds task {getattr(data[1], 'name', None)}, not {task_name}")
@@ -170,6 +214,8 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
         raise ValueError(f"{task_name} is not a Stage A task")
     if timing_only and with_test:
         raise ValueError("timing-only task")
+    if mech_path is not None and (kind not in MECH_KINDS or S.get("full_relation_weights")):
+        raise ValueError(f"mechanism summaries are for {MECH_KINDS} with bases, not {kind}")
     dev = devices.setup(device)  # before every other torch call: the memory fraction must be the first CUDA call
     torch.set_num_threads(S["torch_threads"])
     torch.use_deterministic_algorithms(True, warn_only=dev.is_cuda)
@@ -272,6 +318,12 @@ def fit(task_name: str, kind: str, mode: str, seed: int, max_epochs: int | None 
                 arrs.update(test_ids=ids_te, test_t=t_te, test_pred=p_te)
             np.savez(pred_path, **arrs)
             rec["predictions_file"] = str(pred_path)
+        if mech_path is not None:
+            model.load_state_dict(best_state)
+            save_mechanism(mech_path, model, kind, graph.edge_types, lambda: predict(
+                model, sampler, feats, graph, task.entity_table, ids_va, t_va, use_edges,
+                np.random.default_rng(10_000 + seed), S["eval_batch_size"], dev.device))
+            rec["mechanism_file"] = str(mech_path)
     rec["peak_rss_gb"] = round(mem.gb, 3)
     rec.update(dev.final_fields())
     return rec

@@ -39,8 +39,8 @@ DEVICES = ("cpu", "cuda")  # as spatial.devices, which this module must not impo
 MODES = ("real", "shuffled_cohort", "none")
 EXIT_LOCK_SWEEP, EXIT_DISK, EXIT_FAILED, EXIT_MEMORY, EXIT_CHECKPOINT, EXIT_SWEEP_RUNNING, EXIT_DEVICE = 3, 4, 2, 5, 6, 7, 8
 CHECKPOINT_FACTOR = 2  # pause when a batch's elapsed time exceeds 2 x its typical estimate (as the sweep)
-# typical wall-clock hours per plan (from the first gate run, 2026-12-23); the full design's figure goes in the addendum
-TYPICAL_HOURS = {"full": 6.8, "gates1": 1.6, "diag1": 0.7, "timing1": 0.15, "gates2": 1.6, "diag2": 0.7, "timing_rgat": 0.25}
+# typical wall-clock hours per plan (from the first gate run, 2026-12-23); full: GPU estimate, addendum section 11
+TYPICAL_HOURS = {"full": 2.5, "gates1": 1.6, "diag1": 0.7, "timing1": 0.15, "gates2": 1.6, "diag2": 0.7, "timing_rgat": 0.25}
 # plans that rerun gate fits: only after the sweep has finished (owner instruction, 2026-12-23)
 AFTER_SWEEP_PLANS = ("gates2", "diag2")
 SWEEP_FINISHED_LINE = "sweep finished: confirmed by the owner (--sweep-finished)"
@@ -48,6 +48,11 @@ R_GRID = 30
 # cells of the grid (B3): (skew, regime); null is heavy only
 CELLS = (("uniform", "shared"), ("uniform", "distinct"), ("heavy", "shared"), ("heavy", "distinct"), ("heavy", "null"))
 FLAG_FALSE_CELLS = (("heavy", "shared"), ("heavy", "distinct"))  # also run with shared_relation_feature_map=False
+# the full design (addendum section 4): cell number -> (skew, regime, shared map); arms as (model, mode)
+FULL_CELLS = {i: c for i, c in enumerate([(*c, True) for c in CELLS] + [(*c, False) for c in FLAG_FALSE_CELLS], start=1)}
+FULL_ARMS = tuple(("share", m) for m in MODES) + tuple((m, "real") for m in GRAPH_MODELS[1:]) + \
+    tuple((m, "tabular") for m in LGBM_MODELS)
+FULL_GEN_SEEDS, FULL_MODEL_SEEDS = (0, 1, 2), (0, 1)
 
 
 def cell_name(skew, regime, g, R=R_GRID):
@@ -219,6 +224,13 @@ def plan(name: str) -> list[tuple]:
             fits.append((cell, model, "real", 0, True))
         for model in LGBM_MODELS:
             fits.append((cell, model, "tabular", 0, True))
+    elif name == "full":  # the pre-registered design: 7 cells x 9 arms x 3 generator seeds x 2 model seeds
+        for g in FULL_GEN_SEEDS:
+            fits_g = [(cell_name(skew, regime, g), model, mode, s, shared) for s in FULL_MODEL_SEEDS
+                      for skew, regime, shared in FULL_CELLS.values() for model, mode in FULL_ARMS]
+            assert len(set(fits_g)) == len(fits_g) == 126
+            fits += fits_g
+        assert len(set(fits)) == len(fits) == 378
     else:
         raise ValueError(name)
     # drop duplicates, keep order

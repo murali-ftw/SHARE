@@ -112,6 +112,7 @@ Cells 6 and 7 (shared map off): relation-aware (SHARE, RGCN, RGAT) against relat
 - **Difference** (direction given): Holm-adjusted p < 0.05 and the 95% interval excludes 0.
 - **Equivalent:** the 90% interval lies strictly inside ±δ_cell.
 - **No detectable difference:** neither. The data cannot separate the arms. This is never read as equivalence.
+- In the equivalence-only families (cell 5, and cells 6 and 7) there is no Holm family and no "difference" label. The labels are "equivalent" or "equivalence not shown".
 
 ## 8. Hypotheses (written before any test number exists)
 
@@ -123,7 +124,7 @@ All hypotheses come from what each model can represent given the generator. **Th
 - **H4, SHARE vs RGCN.** The target is a sum of per-relation means. RGCN averages within each relation, which matches that form. SHARE's softmax runs across all relations at once, so a relation's weight depends on how many neighbours it has. Expected: RGCN better than SHARE in the signal cells. Validation (distinct cells, shared map): RGCN 0.597 / 0.589 against SHARE 0.665 / 0.662. **The opposite outcome is also stated:** if SHARE is better than or equivalent to RGCN, the aggregation-form explanation is wrong.
 - **H5, SHARE vs RGAT.** Both use the same bases and an across-relation softmax. Expected: equivalent (Stage A found the same on rel-trial). A difference in either direction is possible and would be reported.
 - **H6, SHARE vs LightGBM + aggregates.** The aggregates are one-hop per-relation means. Expected: LightGBM competitive. No direction is claimed.
-- **H7, skew (exploratory, 3 generator seeds only).** The earlier idea that attention helps when relation row counts are skewed predicts SHARE − RGCN less negative in heavy cells than in uniform cells. Validation shows no sign of it (RGCN lead 0.068 uniform, 0.074 heavy). Reported, never promoted.
+- **H7, skew (exploratory, 3 generator seeds only).** The earlier idea that attention helps when relation row counts are skewed predicts SHARE − RGCN less negative in heavy cells than in uniform cells. Validation shows no sign of it (RGCN lead 0.068 uniform, 0.074 heavy). Reported, never promoted. Heavy and uniform cells are different generated graphs, so they are **not paired by seed number**: the report lists the three per-generator-seed gaps on each side and their means, with no p-value.
 
 **What this study does not test:** the number of basis matrices (all three relation-aware models share B = 10; the Stage A sweep found it flat) and whether SHARE helps on real data.
 
@@ -136,7 +137,7 @@ All hypotheses come from what each model can represent given the generator. **Th
 ## 10. Exploratory (reported, never promoted)
 
 - GAT and GraphSAGE against every other arm; skew (H7); regime (shared vs distinct) differences.
-- **Mechanism figure (settled 2026-12-25: yes):** for SHARE and RGAT fits, per-relation attention summaries over the **validation** seeds, and for SHARE the relation-to-basis coefficients (60 directed edge types × 10 bases, per layer), saved after training. Read-only, no effect on any fit. It shows whether the learned relation weights recover the planted structure. Labelled exploratory. It must be in the pinned commit, with a test.
+- **Mechanism figure (settled 2026-12-25: yes):** for SHARE and RGAT fits, per-relation attention summaries over the **validation** seeds, and for SHARE the relation-to-basis coefficients (60 directed edge types × 10 bases, per layer), saved after training. Read-only, no effect on any fit. It shows whether the learned relation weights recover the planted structure. Labelled exploratory. The saving code and a descriptive figure (mean attention per directed edge type, and the coefficient heatmap) are drawn by the analysis from the saved arrays, in the pinned commit, with a test. The figure is not compared with the planted weights.
 - Validation numbers, seconds per epoch, peak memory, parameter counts.
 
 ## 11. Time budget (ESTIMATE)
@@ -145,7 +146,7 @@ On the GPU machine (probe, one cell, seed 0): SHARE 37 s, RGAT 41 s, RGCN 17 s, 
 
 ## 12. Stop rules
 
-Stop, report and wait on: free disk under 30 GB, a GPU out-of-memory error, a failing test, a fit error that cannot be explained, a record with an unknown or dirty version, any request for a credential. Fits run one per process and resume per fit. A fit that fails is logged and reported, never rerun with different settings. **Never start a second batch while one is running** (see §14). No setting changes after a test number exists. A bug found after that is fixed, reported, and every affected fit is rerun, with both the record of the bug and the reruns shown.
+**The run stops** (and the owner is told) on: free disk under 30 GB, a host or GPU out-of-memory error, a refused start condition (lock, clean tree, version, another batch running), an unusable GPU, and any request for a credential. **Any other fit failure** is written to `failures.jsonl`, the run continues, and the failure is reported in full. Fits run one per process and resume per fit (a record is reused only if its code commit and addendum sha256 match). A failed fit is never rerun automatically or with different settings. It may be rerun only by the owner, with the same configuration, after `planted_main --reopen <key>`, which moves the failure to the append-only `failures_reopened.jsonl`. The report lists every failure, whether it was reopened, and the result of the rerun, and it is marked INCOMPLETE while any failed fit has no record. **Never start a second batch while one is running** (see §14). No setting changes after a test number exists. A bug found after that is fixed, reported, and every affected fit is rerun, with both the record of the bug and the reruns shown.
 
 ## 13. Reporting
 

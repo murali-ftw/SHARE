@@ -3,6 +3,7 @@ Known-answer cases: an obvious difference (both directions), no difference, an e
 single-class bootstrap resamples, Holm, and the metric definitions."""
 import json
 import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -180,11 +181,10 @@ def test_analysis_imports_neither_torch_nor_lightgbm():
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_main_refuses_without_lock():
-    repo = Path(A.__file__).resolve().parents[2]
-    if (repo / "prereg" / "LOCK").exists():
-        pytest.skip("lock in place")
+def test_main_refuses_without_lock(tmp_path):
+    """From a copy of src/ with no prereg/, whatever the real one holds."""
+    shutil.copytree(Path(A.__file__).resolve().parents[1], tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__"))
     r = subprocess.run([sys.executable, "-m", "spatial.analysis", "--md", "/nonexistent/x.md", "--json",
-                        "/nonexistent/x.json"], capture_output=True, text=True, cwd=repo,
-                       env={"PYTHONPATH": str(repo / "src"), "PATH": "/usr/bin:/bin"})
+                        "/nonexistent/x.json"], capture_output=True, text=True, cwd=tmp_path,
+                       env={"PYTHONPATH": str(tmp_path / "src"), "PATH": "/usr/bin:/bin"})
     assert r.returncode != 0 and "TestSplitLocked" in r.stderr

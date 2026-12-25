@@ -89,15 +89,18 @@ def test_stage_a_lock_does_not_open_the_sweep(repo, tmp_path):
     assert not out.exists() or not any(out.iterdir())  # no record, no prediction file, no metric written
 
 
-def test_train_fit_refuses_test_without_the_sweep_lock():
+def test_train_fit_refuses_test_without_the_sweep_lock(tmp_path, monkeypatch):
     """No data is loaded: both refusals happen at the top of fit."""
     from spatial import train
     with pytest.raises(train.TestEvaluationDisabled):
         train.fit("study-outcome", "share", "real", 0, with_test=True)                       # no lock named
     with pytest.raises(train.TestEvaluationDisabled):
         train.fit("study-outcome", "share", "real", 0, with_test=True, test_lock=lock.STAGE_A)  # Stage A's lock
-    if (lock.REPO / lock.SWEEP.lockfile).exists():
-        pytest.skip("LOCK_sweep in place")
+    # a sweep lock whose files do not exist, whatever the real prereg/ holds
+    absent = lock.LockSpec(str(tmp_path / "addendum_sweep.md"), str(tmp_path / "LOCK_sweep"))
+    monkeypatch.setattr(lock, "SWEEP", absent)
+    monkeypatch.setattr(train, "TEST_LOCKS", (absent,))
+    monkeypatch.setattr(train, "load_dataset", lambda *a: pytest.fail("data loaded without the lock"))
     with pytest.raises(lock.TestSplitLocked):
         train.fit("study-outcome", "share", "real", 0, with_test=True, test_lock=lock.SWEEP)
 

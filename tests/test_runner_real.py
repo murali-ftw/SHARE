@@ -9,6 +9,7 @@ them with the validation metric computed by the normal path.
 Fresh processes also keep LightGBM and torch apart (they crash in one process on this machine).
 """
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -62,11 +63,9 @@ def test_graph_fit_refuses_test_evaluation():
     assert inspect.signature(train.fit).parameters["with_test"].default is False
 
 
-def test_test_helpers_refuse_without_lock():
-    """In this repository the lock is not in place: the real helpers must refuse."""
-    if (REPO / "prereg" / "LOCK").exists():
-        import pytest
-        pytest.skip("lock in place")
+def test_test_helpers_refuse_without_lock(tmp_path):
+    """The real helpers, from a copy of src/ with no prereg/ (whatever the real one holds), must refuse."""
+    shutil.copytree(REPO / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__"))
     code = """
 import sys; sys.path.insert(0, %r)
 from spatial import lock
@@ -78,6 +77,6 @@ for f in (lambda: test_seed_arrays(None, task), lambda: evaluate_test_split(task
     except lock.TestSplitLocked:
         pass
 print("ok")
-""" % str(REPO / "src")
+""" % str(tmp_path / "src")
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stderr[-2000:]

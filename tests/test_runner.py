@@ -2,6 +2,7 @@
 records stamped with HEAD, and no torch/LightGBM in the parent process. Uses throwaway git repos."""
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -189,11 +190,10 @@ def test_parent_imports_neither_torch_nor_lightgbm():
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_cli_refuses_without_lock_in_real_repo():
-    """In this repository the lock is not in place yet: the CLI must refuse, not run."""
-    if (runner.REPO / "prereg" / "LOCK").exists():
-        pytest.skip("lock in place")
+def test_cli_refuses_without_lock(tmp_path):
+    """The CLI from a copy of src/ with no prereg/ (so whatever the real one holds): it must refuse, not run."""
+    shutil.copytree(runner.REPO / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__"))
     r = subprocess.run([sys.executable, "-m", "spatial.runner", "--out", "/nonexistent/never"],
-                       capture_output=True, text=True, cwd=runner.REPO,
-                       env={"PYTHONPATH": str(runner.REPO / "src"), "PATH": "/usr/bin:/bin"})
+                       capture_output=True, text=True, cwd=tmp_path,
+                       env={"PYTHONPATH": str(tmp_path / "src"), "PATH": "/usr/bin:/bin"})
     assert r.returncode == runner.EXIT_REFUSED and "REFUSED" in r.stderr
