@@ -20,7 +20,16 @@ _spec.loader.exec_module(R)
 unlocked = pytest.mark.skipif((ROOT / "prereg/LOCK_scg").exists(), reason="SCG lock present")
 
 
-def test_design_counts():
+def _all_tasks_in_plan(monkeypatch):
+    """No task excluded, so a test does not depend on the real gate outcome. The runner copies both names at import."""
+    none_excluded = {}
+    monkeypatch.setattr(scg_data, "GATE_EXCLUDED", none_excluded)
+    monkeypatch.setattr(R, "EXCLUDED", none_excluded)
+    monkeypatch.setattr(R, "TASK_ORDER", ("T1", "T2", "T3", "T4", "T5"))
+
+
+def test_design_counts(monkeypatch):
+    _all_tasks_in_plan(monkeypatch)
     gate, main = R.design(R.TASK_ORDER, "gate"), R.design(R.TASK_ORDER, "main")
     assert len(gate) == 150 and sum(f["kind"] == "graph" for f in gate) == 100
     assert {(f["model"], f["mode"]) for f in gate} == {("share", "real"), ("share", "none"), ("lgbm_snapshot_agg", "tabular")}
@@ -31,7 +40,8 @@ def test_design_counts():
         assert not any(f["mode"] == "shuffled_global" for f in fits)
 
 
-def test_tasks_filter():
+def test_tasks_filter(monkeypatch):
+    _all_tasks_in_plan(monkeypatch)
     assert R.parse_tasks(None) == ["T1", "T2", "T3", "T4", "T5"] and R.parse_tasks("t2,T4") == ["T2", "T4"]
     for bad in ("X", "T1,T1", ","):
         with pytest.raises(SystemExit):
@@ -83,12 +93,28 @@ def test_stale_record_refused():
 
 @unlocked
 def test_main_refused_without_lock(tmp_path, monkeypatch):
+    _all_tasks_in_plan(monkeypatch)
     monkeypatch.setitem(R.OUT, "main", tmp_path / "main")
     assert R.main(["--tasks", "T1"]) == R.EXIT_REFUSED and not (tmp_path / "main").exists()
     for kind, model, mode in (("lgbm", "lgbm_snapshot", "tabular"), ("graph", "share", "real")):
         with pytest.raises((RunRefused, lock.TestSplitLocked)):
             R.fit_one(dict(task="T1", kind=kind, model=model, mode=mode, seed=0, stage="main"), tmp_path / "x.json")
     assert not (tmp_path / "x.json").exists()
+
+
+def test_main_refuses_task_that_failed_the_real_gate(tmp_path, monkeypatch):
+    """Real GATE_EXCLUDED: main stops at the task filter, before the run starts, the lock is checked or data is read."""
+    assert R.EXCLUDED is scg_data.GATE_EXCLUDED and "T1" in R.EXCLUDED and "T1" not in R.TASK_ORDER
+
+    def reached(*a, **k):
+        raise AssertionError("main went past the task filter")
+    monkeypatch.setitem(R.OUT, "main", tmp_path / "main")
+    for obj, name in ((R, "run"), (R, "fit_one"), (lock, "check_unlocked"), (lock, "test_table"),
+                      (scg_data, "read_series"), (scg_data, "get_database"), (scg_data.SCGTask, "get_table")):
+        monkeypatch.setattr(obj, name, reached)
+    with pytest.raises(SystemExit, match=r"not in the plan \(admissibility gate\): T1: "):
+        R.main(["--tasks", "T1"])
+    assert not (tmp_path / "main").exists()
 
 
 def _git(root, *a):
