@@ -1,6 +1,6 @@
 # Olist benchmark: pre-registration addendum (DRAFT, not locked)
 
-Status: draft written 2026-12-26 in SHARE3, modelled on `prereg/addendum_aw.md` (SHARE, branch `testing`). Becomes binding only when copied to `prereg/addendum_olist.md` in the SHARE repository, committed, and its sha256 written to `prereg/LOCK_olist` by the owner. Until then the Olist test split stays closed in code. Items marked **[CHOOSE]** are the owner's; items marked **[SET]** are filled from a probe or a commit before locking.
+Status: draft written 2026-12-26 in SHARE3, modelled on `prereg/addendum_aw.md` (SHARE, branch `testing`). Becomes binding only when copied to `prereg/addendum_olist.md` in the SHARE repository, committed, and its sha256 written to `prereg/LOCK_olist` by the owner. Until then the Olist test split stays closed in code. The two earlier [CHOOSE] items were decided on 2026-12-26 (gate criterion (b) dropped; engineered-history arm included). Items marked **[SET]** are filled from a probe or a commit before locking.
 
 Every number below comes from the audits (`audit.md`, `audit_o2.md`: train and validation, row counts, structure), not from any model. **No model metric exists on any Olist split and no test label has been read.** Licence: CC BY-NC-SA 4.0 (Kaggle olistbr/brazilian-ecommerce); cite with attribution; raw files are not redistributed (`decisions.md` item 21).
 
@@ -36,11 +36,11 @@ As AW §5: shared feature encoder, hidden 64, B = 10 bases for SHARE, RGCN, RGAT
 
 ## 6. Arms and fits (per task that passes the gate)
 
-SHARE, RGCN, RGAT, GAT, GraphSAGE on real edges; SHARE cohort shuffle; SHARE no edges; seeds 0-9 (70); SHARE global shuffle seeds 0-4 (5); **75 graph fits**. LightGBM snapshot; LightGBM snapshot + one-hop aggregates (count, mean, SD per numeric column, visible at t); seeds 0-9 (20). **[CHOOSE 2] LightGBM + engineered history** (recommended): the snapshot plus strictly time-gated multi-hop features a practitioner would build, namely for the order's seller and each product, the count and mean of earlier visible review scores and the late-delivery rate of earlier delivered orders (events visible only after their answer or delivery time), seeds 0-9 (+10 fits). Without it, an O2 win over one-hop aggregates would only show that one hop cannot see seller history.
+SHARE, RGCN, RGAT, GAT, GraphSAGE on real edges; SHARE cohort shuffle; SHARE no edges; seeds 0-9 (70); SHARE global shuffle seeds 0-4 (5); **75 graph fits**. LightGBM snapshot; LightGBM snapshot + one-hop aggregates (count, mean, SD per numeric column, visible at t); seeds 0-9 (20). **LightGBM + engineered history** (decided 2026-12-26): the snapshot plus strictly time-gated multi-hop features a practitioner would build, namely for the order's seller and each product, the count and mean of earlier visible review scores and the late-delivery rate of earlier delivered orders (events visible only after their answer or delivery time), seeds 0-9 (+10 fits per task). Without it, an O2 win over one-hop aggregates would only show that one hop cannot see seller history.
 
 ## 7. Admissibility gate (validation only, before any test read)
 
-AW/Stage A G3 protocol per task: SHARE seeds 0, 1, 2 with real vs cohort-shuffled edges, LightGBM + aggregates seed 0; at least 2,000 test rows (count only); at least 150 positives in train and validation (met: §3). PASS (a): real - shuffle > 2 x the larger seed SD. **[CHOOSE 1] Criterion (b)** of AW (|LightGBM+agg - SHARE| > 2 x SD) removed AW's task D because a flat baseline tied SHARE, and it removes exactly the ties we call valid. Recommended: drop (b), keep (a), and report the (b) numbers without gating. A failed task is dropped and reported with its numbers; thresholds are not changed after seeing them. The structural shuffle check is done: 96.5% of orders see an earlier order and 97.9% after shuffling, only 0.55% of original links survive, so the shuffle changes content, not visibility; the gate decides by metric.
+AW/Stage A G3 protocol per task: SHARE seeds 0, 1, 2 with real vs cohort-shuffled edges, LightGBM + aggregates seed 0; at least 2,000 test rows (count only); at least 150 positives in train and validation (met: §3). PASS (a): real - shuffle > 2 x the larger seed SD. **Criterion (b)** of AW (|LightGBM+agg - SHARE| > 2 x SD) removed AW's task D because a flat baseline tied SHARE, and it removes exactly the ties we call valid. Decided 2026-12-26: drop (b), keep (a), and report the (b) numbers without gating. This departs from AW and is fixed before any Olist model number exists. A failed task is dropped and reported with its numbers; thresholds are not changed after seeing them. The structural shuffle check is done: 96.5% of orders see an earlier order and 97.9% after shuffling, only 0.55% of original links survive, so the shuffle changes content, not visibility; the gate decides by metric.
 
 ## 8. Primary comparisons, labels, margin
 
@@ -66,6 +66,5 @@ Seen before locking: the audits (counts, label rates on train and validation, le
 
 ## 13. Before locking (owner)
 
-1. Decide [CHOOSE 1] and [CHOOSE 2].
-2. Fill [SET]: code commit, depth and fanout, device, O2 test row count, time budget.
-3. Copy to `prereg/addendum_olist.md` in SHARE, commit, write `prereg/LOCK_olist`.
+1. Fill [SET]: code commit, depth and fanout, device, O2 test row count, time budget.
+2. Copy to `prereg/addendum_olist.md` in SHARE, commit, write `prereg/LOCK_olist`.
