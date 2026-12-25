@@ -175,7 +175,7 @@ def analyse(records: dict[str, dict], failures: list[dict] = ()) -> dict:
     return dict(
         meta=meta, status=run_status(records, list(failures)), delta=dict(P.DELTA), arms=arms, primary=primary,
         design=dict(cells=list(cells), dropped_before_gate=P.DROPPED_BEFORE_GATE,
-                    dropped_at_gate=[c for c in P.GATE_CELLS if c not in cells], arms=len(NAMES),
+                    dropped_at_gate=P.DROPPED_AT_GATE, arms=len(NAMES),
                     generator_seeds=list(P.FULL_GEN_SEEDS), model_seeds=list(P.FULL_MODEL_SEEDS)),
         share_uses=share_uses(primary),
         aware_blind=holm_across_cells({c: label_family(family(c, AWARE_BLIND)) for c in signal}),
@@ -225,13 +225,17 @@ def claim(cell: str, comps: list[dict]) -> list[str]:
 
 
 def dropped_section(d: dict) -> list[str]:
-    L = ["## Cells dropped before the gate", "",
+    L = ["## Dropped cells", "",
          "Dropped before the gate: C3 (design flaw), C4u, C4h (G1). No fit was run on them. Signal-only check on generator seed 0, "
          "validation day 800, with simulated noise. G1 = mean-prediction minus oracle NMAE (needs ≥ 0.20); G2 = loss from "
          "sampling at most 10 rows per relation (needs ≤ 0.02). C4u and C4h: after the one design revision; C3: before it.", "",
          "| Cell | Reason | G1 | G2 |", "|---|---|---|---|"]
     L += [f"| {c} | {x['reason']} | {x['G1']:.3f} | {x['G2']:.3f} |" for c, x in d["dropped_before_gate"].items()] + [""]
-    return L + ([f"Dropped at the gate: {', '.join(d['dropped_at_gate'])}.", ""] if d["dropped_at_gate"] else [])
+    for c, x in d["dropped_at_gate"].items():
+        L += [f"{TITLES[c]}: **{x['reason']}**. G5 = (no edges - SHARE real) / (no edges - row-oracle) needs ≥ 0.5. Validation NMAE, "
+              f"generator seed 0, mean of model seeds 0 and 1: no edges {x['none']:.4f}, SHARE real {x['real']:.4f}, row-oracle "
+              f"{x['row_oracle']:.4f}. The cell was not re-tuned and its test split was not used.", ""]
+    return L
 
 
 def use_section(res: dict) -> list[str]:
@@ -255,7 +259,7 @@ def render(res: dict) -> str:
         f"torch_version `{m['torch_version_graph']}`; LightGBM fits on the CPU, torch_version `{m['torch_version_lgbm']}`. "
         "**GPU runs are not bit-reproducible:** a rerun gives slightly different numbers.", ""] + analysis_commit_line(m) + [
         f"Design: {len(cells)} cells × {d['arms']} arms × {G} generator seeds × {S} model seeds = {res['status']['n_fits']} fits. "
-        "Three more cells were dropped before the gate (listed below).", "",
+        "Three more cells were dropped before the gate and one at it (listed below).", "",
         f"Test NMAE, lower is better. Differences are signed so that positive means A is better. Unit: generator seed ({G}), "
         f"after averaging the {S} model seeds; intervals mean ± t × SD / √{G} with {G - 1} df (t = {t95:.3f} for 95%, {t90:.3f} for "
         f"90%). The sensitivity rows use the {G * S} paired fits ({G * S - 1} df), which are not independent, and carry no label.", "",

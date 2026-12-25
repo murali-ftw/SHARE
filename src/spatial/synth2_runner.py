@@ -1,7 +1,7 @@
 """Synth2 (docs/synth2/spec.md): design, validation-only fits, oracles and gate batches. Copied from planted_runner;
 study-independent parts are imported from it. The batch and the command line never evaluate on the test split.
 
-    python -m spatial.synth2_runner oracle                                     # every gate cell -> runs/synth2/oracle/
+    python -m spatial.synth2_runner oracle                                     # every design cell -> runs/synth2/oracle/
     python -m spatial.synth2_runner batch --plan gates --device cuda [--dry-run] [--past-checkpoint]
     python -m spatial.synth2_runner gates                                      # gate table from the records (no fits)
     python -m spatial.synth2_runner fit --cell C1_g0 --model share --mode real --seed 0 --out F.json [--device cuda]
@@ -9,9 +9,9 @@ study-independent parts are imported from it. The batch and the command line nev
 One fresh process per fit. Graph models: train.fit with depth 2, fanout 10 and the shared feature map. LightGBM arms,
 always on the CPU: node snapshot; + count, mean, SD per relation (planted's arm); rich: + max and min.
 
-C3, C4u and C4h were dropped before the gate (DROPPED_BEFORE_GATE); every entry point here refuses them. Before the lock
-the owner sets DELTA from the gate table, and removes from FULL_CELLS any cell that fails a gate. The locked runner
-refuses to start without DELTA.
+C3, C4u and C4h were dropped before the gate (DROPPED_BEFORE_GATE) and C2 at it (DROPPED_AT_GATE); every entry point that
+fits or computes an oracle refuses them. The gate table still reads C2's existing records. FULL_CELLS and DELTA are set
+from the gate table of 2026-12-26; the locked runner refuses to start without a DELTA for every cell.
 """
 from __future__ import annotations
 
@@ -36,13 +36,15 @@ CELLS = ("R0", "C1", "C2", "C4u", "C4h", "N")  # = synth2.CELLS, which this modu
 NULL_CELL = "N"
 RICH = "lgbm_snapshot_rich"
 LGBM_MODELS = PLANTED_LGBM + (RICH,)
-GATE_CELLS = ("R0", "C1", "C2", "N")
+GATE_CELLS = ("R0", "C1", "C2", "N")  # the cells of the gate table
 DROPPED_BEFORE_GATE = {  # the one signal-only check after the design revision; C3: the check before it (spec)
     "C3": dict(reason="design flaw: RGCN can represent its rule", G1=0.114, G2=0.029),
     "C4u": dict(reason="G1", G1=0.185, G2=0.000), "C4h": dict(reason="G1", G1=0.180, G2=0.015)}
-# ---- the design; the owner edits the first two after the gates and before the lock, never later
-FULL_CELLS = ("R0", "C1", "C2", "N")
-DELTA: dict[str, float] = {}  # cell -> margin, from the gate table; N takes the smallest signal delta
+DROPPED_AT_GATE = {  # validation NMAE, generator seed 0, model seeds 0 and 1; never re-tuned
+    "C2": dict(reason="dropped at the validation gate (G5 0.488)", G5=0.488, none=0.9075, real=0.7764, row_oracle=0.6390)}
+# ---- the design; the first two were set after the gates and before the lock, and never change later
+FULL_CELLS = ("R0", "C1", "N")
+DELTA = {"R0": 0.0279, "C1": 0.0238, "N": 0.0238}  # margins from the gate table; N takes the smallest signal delta
 FULL_ARMS = PLANTED_ARMS + ((RICH, "tabular"),)
 FULL_GEN_SEEDS, FULL_MODEL_SEEDS = tuple(range(10)), (0, 1)
 # typical wall-clock hours, from the planted run's seconds per fit; the rich arm is a guess (40 s)
@@ -54,11 +56,13 @@ def cell_name(cell_id: str, g: int) -> str:
 
 
 def parse_cell(name: str) -> tuple[str, int]:
-    """C1_g0 -> ("C1", 0). Only cells that reach the gate."""
+    """C1_g0 -> ("C1", 0). Only cells of the design."""
     cell_id, g = name.rsplit("_g", 1)
     if cell_id in DROPPED_BEFORE_GATE:
         raise ValueError(f"cell {cell_id} was dropped before the gate (docs/synth2/spec.md)")
-    if cell_id not in GATE_CELLS:
+    if cell_id in DROPPED_AT_GATE:
+        raise ValueError(f"cell {cell_id} was {DROPPED_AT_GATE[cell_id]['reason']} (docs/synth2/spec.md)")
+    if cell_id not in FULL_CELLS:
         raise ValueError(f"unknown cell {name}")
     return cell_id, int(g)
 
@@ -71,7 +75,7 @@ def plan(name: str) -> list[tuple]:
     """(cell, model, mode, model seed, shared map). The map is on in every cell."""
     if name == "gates":  # planted's gates2: generator seed 0, SHARE real / shuffled / no edges, LightGBM snapshot
         arms = tuple(("share", m) for m in MODES) + (("lgbm_snapshot", "tabular"),)
-        return [(cell_name(c, 0), model, mode, s, True) for c in GATE_CELLS for model, mode in arms for s in FULL_MODEL_SEEDS]
+        return [(cell_name(c, 0), model, mode, s, True) for c in FULL_CELLS for model, mode in arms for s in FULL_MODEL_SEEDS]
     if name == "timing":  # one fit of every arm
         return [(cell_name("R0", 0), model, mode, 0, True) for model, mode in FULL_ARMS]
     if name == "full":  # one generator seed after the other
@@ -289,7 +293,7 @@ def main(argv=None) -> int:
     f.add_argument("--device", default="cpu", choices=DEVICES)
     f.add_argument("--out", required=True)
     o = sp.add_parser("oracle")
-    o.add_argument("--cell", nargs="+", default=[cell_name(c, 0) for c in GATE_CELLS])
+    o.add_argument("--cell", nargs="+", default=[cell_name(c, 0) for c in FULL_CELLS])
     b = sp.add_parser("batch")
     b.add_argument("--plan", required=True, choices=("gates", "timing"))  # "full" runs only through synth2_main
     b.add_argument("--dry-run", action="store_true")

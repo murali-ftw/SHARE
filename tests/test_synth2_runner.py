@@ -22,23 +22,22 @@ from spatial.runner import EXIT_MEMORY_STOP, EXIT_REFUSED, RunRefused
 from test_planted_runner import commit_all, failure, git, no_batch, parse, toy_mech
 
 REPO = Path(__file__).resolve().parents[1]
-DELTAS = {"R0": 0.03, "C1": 0.025, "C2": 0.028, "N": 0.025}
-REAL_CELLS = P.FULL_CELLS
+DELTAS = {"R0": 0.03, "C1": 0.025, "N": 0.025}  # round numbers for the made-up records
+REAL_CELLS, REAL_DELTA = P.FULL_CELLS, dict(P.DELTA)
 ENV = dict(os.environ, PYTHONPATH=str(REPO / "src"))
 
 
 @pytest.fixture(autouse=True)
 def deltas(monkeypatch):
-    monkeypatch.setattr(P, "FULL_CELLS", P.GATE_CELLS)  # whatever the owner has set after the gates
     monkeypatch.setattr(P, "DELTA", dict(DELTAS))
 
 
 # ---- design ----------------------------------------------------------------------------------------------------
-def test_full_plan_is_the_800_fit_design():
+def test_full_plan_is_the_600_fit_design():
     fits = P.plan("full")
-    assert len(fits) == len({P.key(*f) for f in fits}) == 800 == len(M.design())
-    assert Counter(P.parse_cell(f[0]) for f in fits) == {(c, g): 20 for c in ("R0", "C1", "C2", "N") for g in range(10)}
-    assert Counter(f[3] for f in fits) == {0: 400, 1: 400} and all(f[4] for f in fits)
+    assert len(fits) == len({P.key(*f) for f in fits}) == 600 == len(M.design())
+    assert Counter(P.parse_cell(f[0]) for f in fits) == {(c, g): 20 for c in ("R0", "C1", "N") for g in range(10)}
+    assert Counter(f[3] for f in fits) == {0: 300, 1: 300} and all(f[4] for f in fits)
     assert len(P.FULL_ARMS) == 10 and P.FULL_ARMS[-1] == ("lgbm_snapshot_rich", "tabular")
     assert [P.parse_cell(f[0])[1] for f in fits] == sorted(P.parse_cell(f[0])[1] for f in fits)  # seed by seed
     assert P.CELLS == synth2.CELLS and set(A.TITLES) == set(P.GATE_CELLS) and set(M.ARM.values()) == set(A.NAMES)
@@ -46,41 +45,45 @@ def test_full_plan_is_the_800_fit_design():
 
 def test_gate_plan_and_cell_names():
     fits = P.plan("gates")
-    assert len(set(fits)) == len(fits) == 4 * 4 * 2 and {f[0] for f in fits} == {f"{c}_g0" for c in P.GATE_CELLS}
+    assert len(set(fits)) == len(fits) == 3 * 4 * 2 and {f[0] for f in fits} == {f"{c}_g0" for c in P.FULL_CELLS}
     assert P.parse_cell("C1_g0") == ("C1", 0) and P.parse_cell("N_g9") == ("N", 9)
     for name in ("C4_g0", "R30_heavy_null_g0"):
         with pytest.raises(ValueError, match="unknown cell"):
             P.parse_cell(name)
-    d = M.describe(("C2_g3", "lgbm_snapshot_rich", "tabular", 1, True))
-    assert d == dict(cell="C2_g3", cell_id="C2", gen_seed=3, arm="lgbm_snapshot_rich", model_seed=1, shared_map=True)
+    d = M.describe(("C1_g3", "lgbm_snapshot_rich", "tabular", 1, True))
+    assert d == dict(cell="C1_g3", cell_id="C1", gen_seed=3, arm="lgbm_snapshot_rich", model_seed=1, shared_map=True)
 
 
-def test_the_runner_never_reaches_a_cell_dropped_before_the_gate(tmp_path):
+def test_the_runner_never_reaches_a_dropped_cell(tmp_path):
     assert P.CELLS == synth2.CELLS and set(P.CELLS) - set(P.GATE_CELLS) == {"C4u", "C4h"}  # still in the generator
-    assert set(REAL_CELLS) <= set(P.GATE_CELLS) and set(P.DROPPED_BEFORE_GATE) == {"C3", "C4u", "C4h"}
+    assert set(P.DROPPED_BEFORE_GATE) == {"C3", "C4u", "C4h"} and set(P.DROPPED_AT_GATE) == {"C2"}
     reached = {f[0].rsplit("_g", 1)[0] for name in ("gates", "timing", "full") for f in P.plan(name)}
-    assert reached == set(P.GATE_CELLS) == {c.rsplit("_g", 1)[0] for c in G.SIGNAL + (G.NULL,)}
-    for c in P.DROPPED_BEFORE_GATE:
+    assert reached == {"R0", "C1", "N"} == set(P.GATE_CELLS) - set(P.DROPPED_AT_GATE)
+    assert set(P.GATE_CELLS) == {c.rsplit("_g", 1)[0] for c in G.SIGNAL + (G.NULL,)}  # the gate table keeps C2
+    for c in (*P.DROPPED_BEFORE_GATE, *P.DROPPED_AT_GATE):
         for call in (P.parse_cell, P.oracles, lambda n: P.run_fit(n, "share", "real", 0, tmp_path / "f.json")):
-            with pytest.raises(ValueError, match="dropped before the gate"):
+            with pytest.raises(ValueError, match="dropped (before the gate|at the validation gate)"):
                 call(f"{c}_g0")
     assert not list(tmp_path.iterdir())
 
 
-def test_dropping_a_cell_at_the_gate_changes_the_whole_design(monkeypatch):
-    monkeypatch.setattr(P, "FULL_CELLS", ("R0", "C1", "N"))
-    monkeypatch.setattr(P, "DELTA", {c: DELTAS[c] for c in P.FULL_CELLS})
-    res = A.analyse(records())
-    assert len(M.design()) == 600 and list(res["primary"]) == ["R0", "C1"]
-    text = A.render(res)
-    assert "3 cells × 10 arms × 10 generator seeds × 2 model seeds = 600 fits" in text and "Dropped at the gate: C2." in text
+def test_the_design_is_the_gate_result():
+    """The values the owner took from the gate table, as they stand in the source."""
+    assert REAL_CELLS == ("R0", "C1", "N") and REAL_DELTA == {"R0": 0.0279, "C1": 0.0238, "N": 0.0238}
+    c2 = P.DROPPED_AT_GATE["C2"]
+    assert (c2["none"] - c2["real"]) / (c2["none"] - c2["row_oracle"]) == pytest.approx(c2["G5"], abs=5e-4) and c2["G5"] < 0.5
+    spec = (REPO / "docs/synth2/spec.md").read_text()
+    part = spec.split("## Gate result, 2026-12-26")[1].split("\n## ")[0]
+    for t in ("G5 0.488", "0.9075", "0.7764", "0.6390", "0.0279", "0.0238", "600 fits", "rests on C1 alone"):
+        assert t in part, t
+    assert "800 fits" not in spec
 
 
-def test_report_lists_the_cells_dropped_before_the_gate():
+def test_report_lists_the_dropped_cells():
     line = "Dropped before the gate: C3 (design flaw), C4u, C4h (G1)."
     text = A.render(A.analyse(records()))
-    assert line in text and line in (REPO / "docs/synth2/spec.md").read_text() and "Dropped at the gate" not in text
-    for s in ("needs ≥ 0.20", "| C4u | G1 | 0.185 | 0.000 |", "| C4h | G1 | 0.180 | 0.015 |", "| 0.114 | 0.029 |"):
+    assert line in text and line in (REPO / "docs/synth2/spec.md").read_text()
+    for s in ("**dropped at the validation gate (G5 0.488)**", "no edges 0.9075, SHARE real 0.7764, row-oracle 0.6390", "needs ≥ 0.20", "| C4u | G1 | 0.185 | 0.000 |", "| C4h | G1 | 0.180 | 0.015 |", "| 0.114 | 0.029 |"):
         assert s in text, s
 
 
@@ -94,8 +97,8 @@ def test_batch_runs_resumes_and_does_not_mix_devices(tmp_path):
 
     kw = dict(out_root=tmp_path, spawn_fit=spawn, log=lambda s: None)
     assert P.run_batch("gates", dry_run=True, **kw) == 0 and not ran and not (tmp_path / "gates").exists()
-    assert P.run_batch("gates", device="cuda", **kw) == 0 and len(ran) == 32
-    assert P.run_batch("gates", device="cuda", **kw) == 0 and len(ran) == 32
+    assert P.run_batch("gates", device="cuda", **kw) == 0 and len(ran) == 24
+    assert P.run_batch("gates", device="cuda", **kw) == 0 and len(ran) == 24
     assert P.run_batch("gates", device="cpu", **kw) == P.EXIT_DEVICE
     with pytest.raises(SystemExit):  # the full design runs only through the locked runner
         P.main(["batch", "--plan", "full"])
@@ -107,7 +110,8 @@ def test_gates_are_planteds_not_redefined(seed, monkeypatch):
     """The same made-up numbers through planted_gates.evaluate_gates, with only its cell names replaced."""
     rng = np.random.default_rng(seed)
     R, O = {}, {}
-    for f in P.plan("gates"):
+    arms = [("share", m) for m in P.MODES] + [("lgbm_snapshot", "tabular")]
+    for f in ((c, *arm, s, True) for c in G.SIGNAL + (G.NULL,) for arm in arms for s in (0, 1)):
         base = {"real": 0.66, "shuffled_cohort": 0.75, "none": 0.85, "tabular": 0.85}[f[2]]
         R[P.key(*f)] = dict(val_metric=base + rng.choice([0.002, 0.03]) * rng.standard_normal())
     for c in G.SIGNAL + (G.NULL,):
@@ -383,9 +387,9 @@ def pick(comps, b, a="share"):
 def test_ten_seeds_give_nine_degrees_of_freedom():
     rec, gap = records(jitter=0.0), np.random.default_rng(1).normal(0.02, 0.01, (10, 2))
     for r in rec.values():
-        if (r["cell_id"], r["arm"]) == ("C2", "rgcn"):
+        if (r["cell_id"], r["arm"]) == ("R0", "rgcn"):
             r["test_metric"] += gap[r["gen_seed"], r["model_seed"]]
-    c = pick(A.analyse(rec)["primary"]["C2"], "rgcn")
+    c = pick(A.analyse(rec)["primary"]["R0"], "rgcn")
     x = gap.mean(axis=1)
     se = x.std(ddof=1) / np.sqrt(10)
     assert (c["main"]["n"], c["sensitivity"]["n"]) == (10, 20)
@@ -396,10 +400,10 @@ def test_ten_seeds_give_nine_degrees_of_freedom():
 def test_families_and_holm_across_cells():
     res = A.analyse(records(jitter=0.01))
     for fam, size in (("primary", 6), ("aware_blind", 6)):
-        assert list(res[fam]) == ["R0", "C1", "C2"] and all(len(v) == size for v in res[fam].values())
+        assert list(res[fam]) == ["R0", "C1"] and all(len(v) == size for v in res[fam].values())
         for comps in res[fam].values():
             assert [c["p_holm"] for c in comps] == A.holm([c["main"]["p"] for c in comps])
-        for i in range(size):  # the same comparison over the three signal cells
+        for i in range(size):  # the same comparison over the two signal cells
             same = [v[i] for v in res[fam].values()]
             assert len({(c["a"], c["b"]) for c in same}) == 1
             assert [c["p_holm_cells"] for c in same] == A.holm([c["main"]["p"] for c in same])
@@ -416,12 +420,12 @@ def test_labels_never_use_the_across_cells_column():
 
 
 def test_the_use_of_share_needs_a_difference_beyond_delta():
-    none = A.analyse(records({("C1", "rgcn"): 0.81, ("C2", "rgcn"): 0.7}))  # C1: significant, below delta 0.025
+    none = A.analyse(records({("C1", "rgcn"): 0.81, ("R0", "rgcn"): 0.7}))  # C1: significant, below delta 0.025
     assert A.DIFF_A in pick(none["primary"]["C1"], "rgcn")["labels"] and none["share_uses"] == []
     assert "SHARE has no use in these regimes" in A.render(none)
-    some = A.analyse(records({("C2", "rgcn"): 0.85}))
+    some = A.analyse(records({("R0", "rgcn"): 0.85}))
     text = A.render(some)
-    assert some["share_uses"] == ["C2"] and "has no use" not in text and "capability, not general superiority" in text
+    assert some["share_uses"] == ["R0"] and "has no use" not in text and "capability, not general superiority" in text
 
 
 WORSE = {("C1", b): 0.9 for b in ("rgcn", "rgat", "gat", "sage")}
@@ -455,14 +459,14 @@ def test_every_use_is_printed_with_the_rich_result(level, outcome, words):
 
 def test_report_states_the_real_seed_and_df_counts(monkeypatch):
     text = A.render(A.analyse(records()))
-    for s in ("4 cells × 10 arms × 10 generator seeds × 2 model seeds = 800 fits", "Holm over the 6 of a cell", "generator seed (10)", "with 9 df",
+    for s in ("3 cells × 10 arms × 10 generator seeds × 2 model seeds = 600 fits", "Holm over the 6 of a cell", "generator seed (10)", "with 9 df",
               "t = 2.262 for 95%, 1.833 for 90%", "20 paired fits (19 df)", "| 10 generator seeds |", "| sensitivity, 20 fits |",
               "over the 20 fits", "p (Holm, in cell) | p (Holm, across cells)"):
         assert s in text or s in A.attention_note(), s
     assert not re.search(r"\b2 df|\b5 df|3 generator|6 fits|4\.303", text)
     monkeypatch.setattr(P, "FULL_GEN_SEEDS", tuple(range(5)))  # the fallback design
     text = A.render(A.analyse(records()))
-    assert "5 generator seeds × 2 model seeds = 400 fits" in text and "with 4 df (t = 2.776" in text and "(9 df)" in text
+    assert "5 generator seeds × 2 model seeds = 300 fits" in text and "with 4 df (t = 2.776" in text and "(9 df)" in text
 
 
 @pytest.mark.parametrize("change, match", [
@@ -498,14 +502,14 @@ def test_main_writes_the_report_figures_and_failures(tmp_path, capsys):
     (runs / FAILURES_FILE).write_text(json.dumps(failure(gone)) + "\n")
     assert A.main(args) == 4
     text = (reports / "synth2_results.md").read_text()
-    assert "INCOMPLETE" in text and "799 of 800" in text and "NMAE" not in text
+    assert "INCOMPLETE" in text and "599 of 600" in text and "NMAE" not in text
     M.PM.reopen([gone], runs, running=no_batch, log=lambda s: None)
     (runs / f"{gone}.json").write_text(json.dumps(rec[gone]))
     assert A.main(args) == 0
     text = (reports / "synth2_results.md").read_text()
-    assert "**Run status: complete.** 800 of 800" in text and f"| `{gone}` |" in text and "Planted" not in text
+    assert "**Run status: complete.** 600 of 600" in text and f"| `{gone}` |" in text and "Planted" not in text
     assert {p.name for p in reports.iterdir()} == {"synth2_results.md", "synth2_results.json", A.ATTENTION_SVG, A.BASIS_SVG}
     root, ns = parse((reports / A.ATTENTION_SVG).read_text())
-    assert len(root.findall(f".//{ns}polyline")) == 4 * 2 * 2 * 2  # cells x models x layers x directions
+    assert len(root.findall(f".//{ns}polyline")) == 3 * 2 * 2 * 2  # cells x models x layers x directions
     assert "over the 20" in " ".join("".join(t.itertext()) for t in root.iter(f"{ns}text"))
     parse((reports / A.BASIS_SVG).read_text())
