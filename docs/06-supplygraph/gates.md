@@ -25,4 +25,10 @@ products helps SHARE, not that the specific supply-chain links matter.
 
 ## Results
 
-Not run yet. `run_scg.py --gate-report` replaces this line with the results table.
+| task | metric | SHARE real, mean (SD) | SHARE no edges, mean (SD) | LightGBM + agg, mean (SD) | (a) gap vs threshold | (b) gap vs threshold | verdict |
+|---|---|---|---|---|---|---|---|
+| T1 | roc_auc | 0.9177 (0.0023) | 0.9197 (0.0052) | 0.9280 (0.0019) | -0.0020 vs 0.0104 | 0.0103 vs 0.0047 (LightGBM better) | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| T2 | roc_auc | 0.8063 (0.0056) | 0.7958 (0.0192) | 0.8141 (0.0039) | +0.0105 vs 0.0384 | 0.0078 vs 0.0111 (LightGBM better) | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| T3 | nmae | 0.6851 (0.0319) | 0.6316 (0.0089) | 0.6028 (0.0075) | -0.0535 vs 0.0638 | 0.0824 vs 0.0638 (LightGBM better) | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| T4 | nmae | 0.7654 (0.0584) | 0.6351 (0.0123) | 0.5980 (0.0047) | -0.1304 vs 0.1168 | 0.1675 vs 0.1168 (LightGBM better) | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
+| T5 | nmae | 0.5077 (0.0446) | 0.3805 (0.0203) | 0.3511 (0.0038) | -0.1272 vs 0.0891 | 0.1566 vs 0.0891 (LightGBM better) | gate not passed: seed noise exceeds the gap (inconclusive, not evidence of no signal) |
