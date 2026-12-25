@@ -62,7 +62,13 @@ TASKS = {  # name: (task type, metric)
 SCG_TASKS = tuple(TASKS)
 # Tasks that did not pass the validation gate, with the reason; filled in after the gate, before the addendum is locked.
 # The main run and spatial.scg_analysis both use only the tasks not listed here.
-GATE_EXCLUDED: dict[str, str] = {}
+GATE_EXCLUDED: dict[str, str] = {
+    "T1": "validation gate failed 2026-12-25, see docs/06-supplygraph/gates.md",
+    "T2": "validation gate failed 2026-12-25, see docs/06-supplygraph/gates.md",
+    "T3": "validation gate failed 2026-12-25, see docs/06-supplygraph/gates.md",
+    "T4": "validation gate failed 2026-12-25, see docs/06-supplygraph/gates.md",
+    "T5": "validation gate failed 2026-12-25, see docs/06-supplygraph/gates.md",
+}
 REGRESSION_SERIES = {"T3": "order", "T4": "production", "T5": "delivery"}
 
 
