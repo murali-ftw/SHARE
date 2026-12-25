@@ -78,7 +78,7 @@ Edges after the rerun:
 
 Plan B (Murali): the SCG code lives in the SHARE repo on branch `testing`; SHARE3 holds data and docs only. Data is read from SHARE3 through the `SCG_DATA` variable.
 
-## Step 7: SCG code built (2026-12-25, done, not committed)
+## Step 7: SCG code built (2026-12-25, done)
 
 Built by Claude Code in the SHARE repo, new files only: `src/spatial/` (`scg_data.py`, `scg_full.py`, `scg_pin.py`), `scripts/06-supplygraph/` (`run_scg.py`, `scg_lgbm.py`, `scg_probe.py`), `docs/06-supplygraph/data.sha256` (30 files), `tests/scg/` (3 files). No existing file edited. Tests: 31 new SCG tests pass; other existing tests 130 passed, 4 skipped; AW tests 75 passed, 3 skipped, 1 failed (the incident in [decisions.md](decisions.md), item 19).
 
@@ -86,10 +86,23 @@ Full-neighbourhood probe on train seeds, one epoch: SHARE 7.6 GB and 13.3 s, RGC
 
 Shuffle check: 88% of product pairs are linked in some family; after shuffling 86% of linked pairs are still linked; 81% of storage and 60% of plant edges unchanged; about 316 self-loops per day created.
 
-## Step 8: fixes before the gate (2026-12-25, in progress)
+## Step 8: fixes before the gate (2026-12-25, done)
 
 Decisions 14-17 in [decisions.md](decisions.md): gate arms change from shuffled to no edges, shuffle without self-loops, product bootstrap, standardised T3-T5 targets, analysis module, and the guard on the AW test.
 
-## Step 9 onward (not started)
+## Step 9: code committed, validation gate started (2026-12-25)
 
-Validation gate (150 fits), move failed tasks to EXCLUDED, pin the code commit, write the SCG addendum, Murali writes `LOCK_scg`, main run (90 fits per surviving task), analysis.
+Code committed in the SHARE repo on branch `testing` as `b70a983` ("scg: loader, full-neighbourhood path, runner, analysis, tests (before gate)"): 14 files, including the one-line `skipif` guard in `tests/aw/test_aw_loader.py`. Working tree was clean afterwards. `docs/06-supplygraph/gates.md` in that commit is a placeholder that `--gate-report` overwrites.
+
+Gate: 150 fits on validation only (SHARE real, SHARE no edges, LightGBM+agg; seeds 0-9; 5 tasks). No test labels are read. Estimate about 3 h, up to about 9.5 h if every SHARE fit runs 50 epochs. Resumable.
+
+Run from the SHARE repo root (branch `testing`):
+
+- `PYTHONPATH=src caffeinate -i .venv/bin/python scripts/06-supplygraph/run_scg.py --gate`
+- `PYTHONPATH=src .venv/bin/python scripts/06-supplygraph/run_scg.py --gate-report`
+
+Passing rule (decision 15): SHARE real beats SHARE no edges by more than 2 times the larger seed SD, and |LightGBM+agg - SHARE real| exceeds 2 times the SD of SHARE real. Failed tasks are reported "no usable signal".
+
+## Step 10 onward (not started)
+
+Read the gate verdicts, list failed tasks in `GATE_EXCLUDED` in `scg_data.py`, decide whether fits save attention and basis summaries (open, must be settled before the pin), pin the second code commit, write the SCG addendum with the hypotheses written in advance, Murali writes `LOCK_scg`, main run (90 fits per surviving task), analysis.
