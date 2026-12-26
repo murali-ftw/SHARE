@@ -1,6 +1,6 @@
 #!/bin/bash
 # Phase 6 feasibility: 3 epochs, seed 0, validation only, real edges, one fresh process per fit, run one after another.
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 for task in study-adverse study-outcome; do
   for model in share rgcn rgat; do
     PYTHONPATH=src .venv/bin/python -m spatial.train --task $task --model $model --mode real --seed 0 --max-epochs 3 \
