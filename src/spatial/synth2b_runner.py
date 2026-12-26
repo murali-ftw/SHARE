@@ -1,8 +1,9 @@
-"""Synth2b (T1: R = 100, T2: R = 300, T3: R = 60; the C1 rule with thin relations): design, oracles and the validation gates.
+"""Synth2b (thin relations; T1: R = 100, T2: R = 300, T3: R = 60 with the C1 rule, T3p: R = 60 with the R0 rule): design,
+oracles and the validation gates.
 Follow-up to synth2, whose runner, constants and records are not changed. No test split anywhere here.
 
     python -m spatial.synth2b_runner oracle                                 # missing records only -> runs/synth2b/oracle/
-    python -m spatial.synth2b_runner batch --plan gates_t3 --device cuda [--dry-run] [--past-checkpoint] [--overwrite]
+    python -m spatial.synth2b_runner batch --plan gates_vt --device cuda [--dry-run] [--past-checkpoint] [--overwrite]
     python -m spatial.synth2b_runner gates                                  # table -> reports/synth2b_gates.md (no fits)
     python -m spatial.synth2b_runner batch --plan full --dry-run            # the 400-fit design and its time formula
 
@@ -12,8 +13,9 @@ T2: spatial.synth2b_probe. Fits reuse synth2_runner.fit_graph and fit_lgbm, so t
 the edge-wise layers of spatial.synth2b_layers (same function; the dense ones do not fit the GPU at R = 100 or 300).
 
 T1 and T2 (plan gates, 16 fits) ran on 2026-12-26 and were both dropped; they are never run again. T3 (plan gates_t3,
-8 fits) was added after that, as the last thin-relation cell. Both plans keep their records in runs/synth2b/gates/, and
-the gate table reads all three cells from there. A batch never replaces a record unless --overwrite is given, which
+8 fits) was added after that. V1 and T3p were declared while T3's gates ran: V1 failed G2 in the signal-only check and was
+dropped before any fit (DROPPED_BEFORE_GATE), T3p (plan gates_vt, 8 fits) is the last cell of the study. All plans keep
+their records in runs/synth2b/gates/, and the gate table reads the four cells from there. A batch never replaces a record unless --overwrite is given, which
 the T1/T2 plan refuses.
 """
 from __future__ import annotations
@@ -35,10 +37,14 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "runs" / "synth2b"
 REPORT = REPO / "reports" / "synth2b_gates.md"
 # ---- the design
-CELLS = ("T1", "T2", "T3")  # = synth2.SYNTH2B_CELLS, which this module must not import (torch)
-RELATIONS = {"T1": 100, "T2": 300, "T3": 60}
+CELLS = ("T1", "T2", "T3", "T3p")  # synth2.SYNTH2B_CELLS without V1; this module must not import synth2 (torch)
+RELATIONS = {"T1": 100, "T2": 300, "T3": 60, "T3p": 60}
+DROPPED_BEFORE_GATE = {  # signal-only check, generator seed 0, validation day 800; no fit was ever run
+    "V1": dict(reason="G2", rule="the C1 rule, R = 30, heavy row counts 20:1", G1=0.238, G2=0.0325, oracle=0.5978,
+               row_oracle=0.6303, mean_pred=0.8362, rows_min=3133, rows_max=62676, largest_rows_per_node=25.1,
+               largest_rows_per_node_day_800=19.6, visible_rows_dropped=0.124)}
 DELTA: dict[str, float] = {}  # PLACEHOLDER: the owner sets one margin per kept cell from the gate table, before the lock
-FULL_CELLS = ("T1", "T2")  # the listed 400-fit design, as drafted before the gates; T3 is in no main design yet
+FULL_CELLS = ("T1", "T2")  # the listed 400-fit design, as drafted before the gates; T3 and T3p are in no main design yet
 FULL_ARMS = P.FULL_ARMS
 FULL_GEN_SEEDS, FULL_MODEL_SEEDS = tuple(range(10)), (0, 1)
 GATE_ARMS = tuple(("share", m) for m in P.MODES) + (("lgbm_snapshot", "tabular"),)
@@ -65,7 +71,7 @@ def cell_name(cell_id: str, g: int) -> str:
 
 
 GATE_CELLS = tuple(cell_name(c, 0) for c in CELLS)
-GATE_PLANS = {"gates": ("T1_g0", "T2_g0"), "gates_t3": ("T3_g0",)}
+GATE_PLANS = {"gates": ("T1_g0", "T2_g0"), "gates_t3": ("T3_g0",), "gates_vt": ("T3p_g0",)}
 
 
 def plan(name: str) -> list[tuple]:
@@ -81,7 +87,7 @@ def plan(name: str) -> list[tuple]:
 
 
 def gate_fits() -> list[tuple]:
-    """Every fit the gate table reads: T1 and T2, then T3."""
+    """Every fit the gate table reads: T1 and T2, then T3, then T3p."""
     return [f for name in GATE_PLANS for f in plan(name)]
 
 
@@ -228,7 +234,7 @@ def main(argv=None) -> int:
     keeps = "A fit whose record exists is skipped and its record is kept; only --overwrite replaces it."
     b = sp.add_parser("batch", help=f"run or list one plan. {keeps}", description=keeps)
     b.add_argument("--plan", required=True, choices=(*GATE_PLANS, "full"),
-                   help="gates: T1 and T2 (done, both dropped; not to be run again); gates_t3: T3; full: list only")
+                   help="gates: T1 and T2 (done, both dropped; not to be run again); gates_t3: T3; gates_vt: T3p; full: list only")
     b.add_argument("--overwrite", action="store_true",
                    help="run every fit of the plan again and replace its existing record; refused for --plan gates")
     b.add_argument("--dry-run", action="store_true")

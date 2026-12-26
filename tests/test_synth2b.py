@@ -90,12 +90,12 @@ def test_the_synth2_cells_are_bit_identical_to_the_locked_code(locked_synth2, ce
 
 
 def test_t1_and_t2_are_appended_and_no_key_moves(locked_synth2):
-    assert synth2.CELLS == locked_synth2.CELLS + ("T1", "T2", "T3") and synth2.KEY_ORDER == locked_synth2.KEY_ORDER + ("T1", "T2", "T3")
+    assert synth2.CELLS == locked_synth2.CELLS + ("T1", "T2", "T3", "V1", "T3p") and synth2.KEY_ORDER == locked_synth2.KEY_ORDER + ("T1", "T2", "T3", "V1", "T3p")
     for c in locked_synth2.CELLS:
         assert synth2.rng_key(synth2.Cell(c, 3)) == locked_synth2.rng_key(locked_synth2.Cell(c, 3))
 
 
-@pytest.mark.parametrize("cell_id, R, rows", [("T1", 100, 3000), ("T2", 300, 1000), ("T3", 60, 5000)])
+@pytest.mark.parametrize("cell_id, R, rows", [("T1", 100, 3000), ("T2", 300, 1000), ("T3", 60, 5000), ("T3p", 60, 5000)])
 def test_t_cells_have_thin_relations_and_the_c1_scaffold(cell_id, R, rows):
     from spatial.graph import build_graph
 
@@ -115,7 +115,7 @@ def test_t_cells_use_the_c1_rule_on_the_same_rows(cell_id, monkeypatch):
     assert t.scale == c1.scale and all(np.array_equal(t.target(d), c1.target(d)) for d in (100, 400, 700, 800))
 
 
-@pytest.mark.parametrize("cell_id", ["T1", "T2", "T3"])
+@pytest.mark.parametrize("cell_id", ["T1", "T2", "T3", "V1", "T3p"])
 def test_only_synth2bs_own_lock_opens_a_t_cell(cell_id, monkeypatch):
     """LOCK_synth2 is valid now; it must not open T1 or T2."""
     own = lock.LockSpec("prereg/addendum_synth2b.md", "prereg/LOCK_synth2b")
@@ -144,7 +144,7 @@ def test_full_plan_is_400_fits_and_only_listed(capsys):
     fits = B.plan("full")
     assert len(fits) == len({P.key(*f) for f in fits}) == 400 and B.FULL_ARMS == P.FULL_ARMS and len(B.FULL_ARMS) == 10
     assert Counter(f[0] for f in fits) == {f"{c}_g{g}": 20 for c in ("T1", "T2") for g in range(10)}
-    assert B.CELLS == synth2.SYNTH2B_CELLS and B.DELTA == {}
+    assert B.CELLS == tuple(c for c in synth2.SYNTH2B_CELLS if c != "V1") and B.DELTA == {}
     assert B.main(["batch", "--plan", "full", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "2 cells x 10 arms x 10 generator seeds x 2 model seeds = 400 fits" in out and "hours = sum over cells" in out
@@ -155,7 +155,7 @@ def test_full_plan_is_400_fits_and_only_listed(capsys):
 
 def test_synth2s_design_is_untouched():
     assert P.FULL_CELLS == ("R0", "C1", "N") and P.DELTA == {"R0": 0.0279, "C1": 0.0238, "N": 0.0238}
-    for c in ("T1_g0", "T2_g0", "T3_g0", "C2_g0"):
+    for c in ("T1_g0", "T2_g0", "T3_g0", "V1_g0", "T3p_g0", "C2_g0"):
         with pytest.raises(ValueError):
             P.parse_cell(c)
 
@@ -179,7 +179,7 @@ def test_no_graph_baseline_in_the_gates(tmp_path, monkeypatch):
         B.plan("gates")
 
 
-def made_up(seed=0, cells=("T1_g0", "T2_g0", "T3_g0"), **level):
+def made_up(seed=0, cells=("T1_g0", "T2_g0", "T3_g0", "T3p_g0"), **level):
     rng = np.random.default_rng(seed)
     base = {"real": 0.66, "shuffled_cohort": 0.75, "none": 0.85, "tabular": 0.85, **level}
     arms = [("share", m) for m in P.MODES] + [("lgbm_snapshot", "tabular")]

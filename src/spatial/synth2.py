@@ -5,7 +5,7 @@ that planted.py stays untouched: `nodes` (constant feature) and R = 30 tables re
 directions u_r of the "shared" regime (K = 3 patterns), times days 100 to 1000 on a 10-day grid, train seed times days
 100 to 700, validation day 800, test day 900. The RNG key is new, so every generator seed is a new graph. The cell is
 part of the key: two cells never share a graph, also when their row counts follow the same rule. Row counts are
-uniform or heavy with n_max / n_min = 50, except C4h: 20 (design review in the spec).
+uniform or heavy with n_max / n_min = 50, except C4h and V1: 20 (design review in the spec).
 
 Extra draws, after every planted-style draw: v and w, unit vectors in R^8. For row j of relation r(j):
   p_j = u_r(j) . x_j (value),  q_j = v . x_j (relevance),
@@ -19,9 +19,12 @@ y_sig of node i at time t, from S_i = rows of node i with time <= t (0 if there 
   N          0
   T1, T2     the C1 rule with R = 100 and R = 300 relations (follow-up study synth2b, added after synth2 was locked
              and run; its own test lock, see required_lock)
-  T3         the C1 rule with R = 60: added after the T1/T2 gates (both dropped), the last thin-relation cell
-s_r = 1 / sqrt(R Var_train(term_r)). term_r is the per-relation mean that the rule sums: over all rows (R0), over
-non-junk rows (C2).
+  T3         the C1 rule with R = 60: added after the T1/T2 gates (both dropped), the last thin cell with the C1 rule
+  V1         the C1 rule with R = 30 and heavy row counts, 20:1: added after the T1/T2 gates, while T3's were running;
+             dropped before any fit (G2), kept here only for its place in KEY_ORDER
+  T3p        the R0 rule with R = 60, uniform (T3 without junk rows): added after the T1/T2 gates, while T3's were running
+s_r = 1 / sqrt(R Var_train(term_r)). term_r is the per-relation mean that the rule sums: over all rows (R0, T3p),
+over non-junk rows (C2).
 y = y_sig / SD(y_sig on train day 700) + N(0, (1 - RHO) / RHO), so the oracle explains RHO of the variance on that day.
 C3 (count-scaled) was retired in the design review, before any gate. Its place in KEY_ORDER stays, so the RNG keys of
 the other cells do not move.
@@ -42,7 +45,7 @@ K_SHARED = 3
 SIGMA_ROW = 1.0
 RHO = 0.5
 SKEW_RATIO = 50.0
-CELL_SKEW_RATIO = {"C4h": 20.0}  # every other heavy cell: SKEW_RATIO
+CELL_SKEW_RATIO = {"C4h": 20.0, "V1": 20.0}  # every other heavy cell: SKEW_RATIO
 BETA = 1.0            # C4u, C4h: softmax sharpness
 JUNK_QUANTILE = 0.45  # C2: rows above this quantile of w . x are junk
 TOP_K = 2             # C1
@@ -54,12 +57,14 @@ GRID = 10  # days between possible row times (91 time points)
 TRAIN_DAYS = tuple(range(T_VAL - WINDOW, T_START - 1, -WINDOW))
 SCALE_DAY = 700  # the last train day
 SKEW = {"R0": "heavy", "C1": "uniform", "C2": "uniform", "C4u": "uniform", "C4h": "heavy", "N": "heavy",
-        "T1": "uniform", "T2": "uniform", "T3": "uniform"}
+        "T1": "uniform", "T2": "uniform", "T3": "uniform", "V1": "heavy", "T3p": "uniform"}
 CELLS = tuple(SKEW)
-CELL_R = {"T1": 100, "T2": 300, "T3": 60}  # every other cell: 30
-TOP_K_CELLS = ("C1", "T1", "T2", "T3")
-SYNTH2B_CELLS = ("T1", "T2", "T3")
-KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N", "T1", "T2", "T3")  # position = part of the RNG key: only append
+CELL_R = {"T1": 100, "T2": 300, "T3": 60, "V1": 30, "T3p": 60}  # every other cell: 30
+TOP_K_CELLS = ("C1", "T1", "T2", "T3", "V1")
+MEAN_CELLS = ("R0", "C2", "T3p")  # sum of per-relation means; only C2 leaves its junk rows out
+SYNTH2B_CELLS = ("T1", "T2", "T3", "V1", "T3p")
+# position = part of the RNG key: only append
+KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N", "T1", "T2", "T3", "V1", "T3p")
 RETIRED = ("C3",)
 GEN_SEEDS = tuple(range(10))
 
@@ -151,7 +156,7 @@ class Synth2World:
         junk_score = np.concatenate([x @ self.w for x in X])
         self.junk = junk_score > np.quantile(junk_score, JUNK_QUANTILE)
         self.s = np.zeros(R)
-        if cell.id in ("R0", "C2"):
+        if cell.id in MEAN_CELLS:
             terms = np.concatenate([self.terms(*self.rows_until(d), N) for d in TRAIN_DAYS], axis=1)
             self.s = 1.0 / np.sqrt(R * terms.var(axis=1, ddof=1))
         self.scale = 1.0 if cell.id == "N" else \
@@ -179,7 +184,7 @@ class Synth2World:
         c, p = self.cell.id, self.p[rows]
         if c == "N":
             return np.zeros(n)
-        if c in ("R0", "C2"):
+        if c in MEAN_CELLS:
             return self.s @ self.terms(group, rows, n)
         cnt = np.bincount(group, minlength=n)
         if c in TOP_K_CELLS:
@@ -261,8 +266,8 @@ class Synth2Task(EntityTask):
 
 
 def required_lock(cell: Cell):
-    """The only lock that opens the cell's test split: lock.SYNTH2, which is valid since synth2 ran, or for T1, T2
-    and T3 synth2b's own (prereg/LOCK_synth2b, the owner's to write)."""
+    """The only lock that opens the cell's test split: lock.SYNTH2, which is valid since synth2 ran, or for
+    synth2b's cells (T1, T2, T3, V1, T3p) its own (prereg/LOCK_synth2b, the owner's to write)."""
     from . import lock
 
     if cell.id in SYNTH2B_CELLS:

@@ -34,13 +34,13 @@ def no_synth2_lock(tmp_path, monkeypatch):
 
 # ---- cells and scaffold ----------------------------------------------------------------------------------------
 def test_cells_names_and_frozen_values():
-    assert synth2.CELLS == ("R0", "C1", "C2", "C4u", "C4h", "N", "T1", "T2", "T3") and synth2.GEN_SEEDS == tuple(range(10))
-    assert {c for c in synth2.CELLS if synth2.SKEW[c] == "uniform"} == {"C1", "C2", "C4u", "T1", "T2", "T3"}
+    assert synth2.CELLS == ("R0", "C1", "C2", "C4u", "C4h", "N", "T1", "T2", "T3", "V1", "T3p") and synth2.GEN_SEEDS == tuple(range(10))
+    assert {c for c in synth2.CELLS if synth2.SKEW[c] == "uniform"} == {"C1", "C2", "C4u", "T1", "T2", "T3", "T3p"}
     for c in synth2.CELLS:
         for g in synth2.GEN_SEEDS:
             cell = synth2.Cell(c, g)
             assert synth2.cell_from_name(cell.name) == synth2.cell_from_name(f"synth2-{cell.name}") == cell
-            assert (cell.R, cell.n_nodes, cell.total_rows) == ({"T1": 100, "T2": 300, "T3": 60}.get(c, 30), 2500, 300_000)
+            assert (cell.R, cell.n_nodes, cell.total_rows) == ({"T1": 100, "T2": 300, "T3": 60, "T3p": 60}.get(c, 30), 2500, 300_000)
     with pytest.raises(ValueError, match="unknown cell"):
         synth2.Cell("C4")
     with pytest.raises(ValueError, match="C3 is retired"):
@@ -53,17 +53,18 @@ def test_cells_names_and_frozen_values():
 
 def test_rng_keys_are_new_and_differ_between_cells_and_seeds():
     keys = {tuple(synth2.rng_key(synth2.Cell(c, g))) for c in synth2.CELLS for g in synth2.GEN_SEEDS}
-    assert len(keys) == 90 and all(k[0] == synth2.RNG_KEY != 20261223 for k in keys)
+    assert len(keys) == 110 and all(k[0] == synth2.RNG_KEY != 20261223 for k in keys)
     # C3 keeps its place (3), so its retirement moved no other cell's graph
     assert {c: synth2.rng_key(synth2.Cell(c, 7)) for c in synth2.CELLS} == {
         c: [20261226, 30, i, 7] for c, i in (("R0", 0), ("C1", 1), ("C2", 2), ("C4u", 4), ("C4h", 5), ("N", 6))} | {
-        "T1": [20261226, 100, 7, 7], "T2": [20261226, 300, 8, 7], "T3": [20261226, 60, 9, 7]}
+        "T1": [20261226, 100, 7, 7], "T2": [20261226, 300, 8, 7], "T3": [20261226, 60, 9, 7],
+        "V1": [20261226, 30, 10, 7], "T3p": [20261226, 60, 11, 7]}
 
 
 def test_skew_ratio_per_cell():
     for c in synth2.CELLS:
         n = world(c).n_rows
-        want = {"R0": 50, "N": 50, "C4h": 20}.get(c, 1)
+        want = {"R0": 50, "N": 50, "C4h": 20, "V1": 20}.get(c, 1)
         assert synth2.Cell(c).skew_ratio == want and n[0] / n[-1] == pytest.approx(want, rel=0.01) and n.sum() == 300_000
 
 
@@ -149,7 +150,7 @@ def rows_by_node(ds, day, nodes):
 
 def by_hand(w, rows, c):
     p, q = [w.u[r] @ x for r, x in rows], [w.v @ x for _, x in rows]
-    if c in ("C1", "T1", "T2", "T3"):
+    if c in ("C1", "T1", "T2", "T3", "V1"):
         top = sorted(range(len(rows)), key=lambda j: -q[j])[:2]
         return (p[top[0]] + p[top[1]]) / 2 if len(rows) >= 2 else 0.0
     if not rows:
@@ -158,7 +159,7 @@ def by_hand(w, rows, c):
         a = np.exp(q)
         return float(a @ np.array(p) / a.sum())
     cut = np.quantile(np.concatenate([x.astype(float) @ w.w for _, _, x in w.rel]), 0.45)
-    use = [(r, pj) for (r, x), pj in zip(rows, p) if c == "R0" or w.w @ x <= cut]
+    use = [(r, pj) for (r, x), pj in zip(rows, p) if c in ("R0", "T3p") or w.w @ x <= cut]
     return sum(w.s[k] * np.mean([pj for r, pj in use if r == k]) for k in {r for r, _ in use})
 
 

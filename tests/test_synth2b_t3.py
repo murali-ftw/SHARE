@@ -56,7 +56,7 @@ def base_gates():
 @pytest.mark.parametrize("g", [0, 1])
 @pytest.mark.parametrize("cell_id", ["R0", "C1", "C2", "C4u", "C4h", "N", "T1", "T2"])
 def test_every_older_cell_is_bit_identical_to_the_gate_commit(base_synth2, cell_id, g):
-    assert base_synth2.CELLS + ("T3",) == synth2.CELLS and base_synth2.KEY_ORDER + ("T3",) == synth2.KEY_ORDER
+    assert base_synth2.CELLS + ("T3", "V1", "T3p") == synth2.CELLS and base_synth2.KEY_ORDER + ("T3", "V1", "T3p") == synth2.KEY_ORDER
     old, new = fingerprint(base_synth2, cell_id, g), fingerprint(synth2, cell_id, g)
     assert old == new and len(old) == 23
 
@@ -162,9 +162,9 @@ def test_oracle_writes_only_the_missing_record(tmp_path, monkeypatch):
 
     monkeypatch.setattr(B, "OUT", tmp_path)
     monkeypatch.setattr(B, "oracles", oracles)
-    assert B.main(["oracle"]) == B.main(["oracle"]) == 0 and asked == ["T3_g0"]
+    assert B.main(["oracle"]) == B.main(["oracle"]) == 0 and asked == ["T3_g0", "T3p_g0"]
     now = contents(tmp_path)
-    assert set(now) - set(before) == {"oracle/T3_g0.json"} and all(now[k] == v for k, v in before.items())
+    assert set(now) - set(before) == {"oracle/T3_g0.json", "oracle/T3p_g0.json"} and all(now[k] == v for k, v in before.items())
 
 
 # ---- the gate table --------------------------------------------------------------------------------------------
@@ -199,10 +199,10 @@ def test_the_t1_and_t2_rows_are_those_of_the_gate_commit(base_gates, seed):
     R, O = t1_fixture() if seed is None else made_up(seed)
     old = base_gates.evaluate_gates({k: r for k, r in R.items() if not k.startswith("T3")}, {c: O[c] for c in ("T1_g0", "T2_g0")})
     new = G.evaluate_gates(R, O)
-    assert list(old) == ["T1_g0", "T2_g0"] and list(new) == ["T1_g0", "T2_g0", "T3_g0"]
+    assert list(old) == ["T1_g0", "T2_g0"] and list(new) == ["T1_g0", "T2_g0", "T3_g0", "T3p_g0"]
     assert {c: new[c] for c in old} == old
     old_lines, new_lines = base_gates.gate_report(old).splitlines(), G.gate_report(new).splitlines()
-    assert [s for s in new_lines if "T3_g0" not in s] == old_lines and len(new_lines) == len(old_lines) + 2
+    assert [s for s in new_lines if "T3_g0" not in s and "T3p_g0" not in s] == old_lines and len(new_lines) == len(old_lines) + 4
 
 
 def test_the_report_file_has_three_rows_and_names_missing_t3_records(tmp_path):
@@ -213,7 +213,7 @@ def test_the_report_file_has_three_rows_and_names_missing_t3_records(tmp_path):
     before = contents(tmp_path)
     G.write_report(tmp_path / "gates", tmp_path / "oracle", tmp_path / "r.md")
     text = (tmp_path / "r.md").read_text()
-    assert [s.split(" | ")[0] for s in text.splitlines() if s.startswith("| T")] == ["| T1_g0", "| T2_g0", "| T3_g0"]
+    assert [s.split(" | ")[0] for s in text.splitlines() if s.startswith("| T")] == ["| T1_g0", "| T2_g0", "| T3_g0", "| T3p_g0"]
     assert f"T1_g0: {'a' * 40} (tree: clean)" in text and f"T3_g0: {'b' * 40} (tree: clean)" in text
     assert {k: v for k, v in contents(tmp_path).items() if k != "r.md"} == before
     with pytest.raises(ValueError, match="gate records missing: T3_g0__share__real__s1__map1$"):

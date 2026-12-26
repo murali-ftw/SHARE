@@ -1,9 +1,10 @@
-"""Synth2b gate table (T1, T2, T3) from validation records. No fits. The signal-cell formulas and thresholds are those of
+"""Synth2b gate table (T1, T2, T3, T3p) from validation records. No fits. The signal-cell formulas and thresholds are those of
 synth2_gates.py, copied and not redefined (tests/test_synth2b.py compares the two on the same numbers).
 
 Difference in scope only: synth2b has no null cell, so G4 (null cells only) and the null branch of G1 have nothing to
 test. delta = 0.10 x (mean SHARE no-edge - row-oracle), per cell. A cell that fails a gate is dropped, never re-tuned.
-T1 and T2 ran first (plan gates); T3 was added after their result (plan gates_t3). One code path for all three.
+T1 and T2 ran first (plan gates); T3 was added after their result (plan gates_t3), then T3p (plan
+gates_vt). One code path for all four. V1 was dropped before any fit and has a line, no row.
 """
 from __future__ import annotations
 
@@ -13,8 +14,9 @@ from pathlib import Path
 import numpy as np
 
 from .planted_gates import _vals, load
+from .synth2_runner import DROPPED_BEFORE_GATE as SYNTH2_DROPPED
 from .synth2_runner import key
-from .synth2b_runner import FORBIDDEN_IN_GATES, GATE_CELLS, gate_fits
+from .synth2b_runner import DROPPED_BEFORE_GATE, FORBIDDEN_IN_GATES, GATE_CELLS, gate_fits
 
 GATES = ("G1", "G2", "G3", "G5", "G6", "G7")
 
@@ -64,19 +66,35 @@ def gate_report(cells: dict) -> str:
     return "\n".join(lines)
 
 
+def dropped_line() -> str:
+    """V1, from the constants set before any fit."""
+    v = DROPPED_BEFORE_GATE["V1"]
+    return (f"- **V1_g0: DROPPED before any fit, fails {v['reason']}** (G1 {v['G1']:.3f} pass, G2 {v['G2']:.4f} FAIL; signal-only: "
+            f"oracle {v['oracle']:.4f}, row-oracle {v['row_oracle']:.4f}, mean-pred {v['mean_pred']:.4f}).")
+
+
+def dropped_notes() -> str:
+    v, c = DROPPED_BEFORE_GATE["V1"], SYNTH2_DROPPED
+    return (f"V1 ({v['rule']}): {v['rows_min']:,} to {v['rows_max']:,} rows per relation; the largest relation has "
+            f"{v['largest_rows_per_node']} rows per node, {v['largest_rows_per_node_day_800']} visible on day 800; the sampler drops "
+            f"{100 * v['visible_rows_dropped']:.1f}% of the visible rows at fanout 10, so G2 fails. In synth2, C4u "
+            f"(G1 {c['C4u']['G1']:.3f}) and C4h (G1 {c['C4h']['G1']:.3f}) were dropped before any fit too, both by G1. No constant was changed after a check")
+
+
 def write_report(records_dir: Path, oracle_dir: Path, path: Path) -> str:
     R, O = load(records_dir, oracle_dir)
-    table = gate_report(evaluate_gates(R, O))
+    table = gate_report(evaluate_gates(R, O)) + "\n" + dropped_line()
     values = lambda k: ", ".join(sorted({str(R[key(*f)].get(k)) for f in gate_fits()}))
     commits = lambda c: ", ".join(sorted({f"{r.get('git_commit')} (tree: {r.get('tree_state')})" for r in
                                           (R[key(*f)] for f in gate_fits() if f[0] == c)}))
-    path.write_text(f"""# Synth2b gates (T1: R = 100, T2: R = 300, T3: R = 60)
+    path.write_text(f"""# Synth2b gates (T1: R = 100, T2: R = 300, T3: R = 60, T3p: R = 60 with the R0 rule)
 
 Validation NMAE, generator seed 0, model seeds 0 and 1 (SD across model seeds in brackets). Output of `python -m spatial.synth2b_runner gates`. No test label was read.
 
 {table}
 
-- T3 was added after the T1 and T2 gate results were known, as the last thin-relation cell. The T1 and T2 rows come from their original records; those fits were not run again.
+- T3 was added after the T1 and T2 gate results were known. V1 and T3p were declared after those results, while T3's gate fits were running; T3p is the last cell. The T1, T2 and T3 rows come from their original records.
+- Dropped before any fit: {dropped_notes()}.
 - Gates and thresholds are synth2's (`docs/synth2/spec.md`), unchanged. G4 applies to null cells only and synth2b has none.
 - delta = 0.10 x (SHARE no edges - row-oracle), per cell.
 - Fitted for the gates: SHARE real, cohort-shuffled and no edges, and LightGBM snapshot. No RGCN, RGAT, GAT or GraphSAGE.
