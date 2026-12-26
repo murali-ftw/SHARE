@@ -16,7 +16,7 @@ Wording for any win, fixed now: "SHARE beat X in a regime built to contain the m
 
 - Code commit X (generator, gates, main runner, analysis, `DELTA`, the kept-cell list) is the commit named on the next line:
 
-Code commit: XXXXXXX
+Code commit: b93ed4f8fc77a4e1961f4bbdb5c79bfbccf30ff6
 
 - The run starts only if the git tree is clean, HEAD is X or a descendant of X, and `git diff --name-only X..HEAD` lists only paths under `prereg/`. The runner reads X from the line above (it occurs exactly once, at the start of a line) and writes `git_commit`, `code_commit` and this file's sha256 into every record. The main run is started from a real git clone of X on the GPU machine.
 - `src/spatial/synth2.py` changed after the synth2 code commit `0c7dc8f` (cells T1, T2, T3, V1, T3p appended at positions 7 to 11 of the key order, per-cell `R`, row-count ratio and rule, `required_lock`). Tests show that R0, C1, C2, C4u, C4h and N, and then each later cell, generate bit-identical data (generator seeds 0 and 1) before and after each addition. A synth2 rerun, if one is ever needed, must start from `73e5219`.
