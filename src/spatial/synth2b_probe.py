@@ -5,7 +5,7 @@ split only, on the GPU only.
 
 Prints seconds per epoch, seconds per eval, peak GPU memory, parameter counts and the device, and nothing derived from a
 label: no loss and no metric is printed, returned or saved. One fresh process per arm. The training step is train.fit's,
-with its settings. The eval pass scores 2,500 seeds, as many as the validation split has, but takes them from train day
+with its settings, and the layers are the edge-wise ones (spatial.synth2b_layers), as in every T1 and T2 fit. The eval pass scores 2,500 seeds, as many as the validation split has, but takes them from train day
 700, so the validation split is not read; day 800 has about 16% more rows in reach (the counts grow with time, the
 fanout is the same). The first CUDA call of each process is torch.cuda.set_per_process_memory_fraction(0.75)
 (spatial.devices); if CUDA cannot be used the probe stops with an error.
@@ -40,9 +40,10 @@ def probe(cell: str, model: str, device: str = "cuda") -> dict:
     from .data import labels, seed_arrays
     from .features import build_features
     from .graph import build_graph
-    from .models import build, n_params
+    from .models import n_params
     from .planted_runner import graph_settings
     from .sampling import TemporalNeighborSampler, collate
+    from .synth2b_layers import build
     from .train import SETTINGS, encoder_kwargs, predict
 
     S = dict(SETTINGS, **graph_settings(True))

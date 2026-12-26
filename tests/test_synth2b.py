@@ -283,6 +283,7 @@ B.run_fit("T1_g0", args[0], args[1], 0, Path(args[2]), "cpu")
 """, model, mode, tmp_path / "f.json")
     assert r.returncode == 0, r.stderr[-3000:]
     rec = json.loads((tmp_path / "f.json").read_text())
+    assert (rec.get("layer_impl") or "").startswith("edgewise") is (model == "share")
     assert np.isfinite(rec["val_metric"]) and rec["git_commit"] and not any("test" in k for k in rec)
     assert not any("test" in k for k in np.load(tmp_path / "f.npz").files)
 

@@ -76,6 +76,7 @@ Validation NMAE, generator seed 0, model seeds 0 and 1 (SD across model seeds in
 - Gates and thresholds are synth2's (`docs/synth2/spec.md`), unchanged. G4 applies to null cells only and synth2b has none.
 - delta = 0.10 x (SHARE no edges - row-oracle), per cell.
 - Fitted for the gates: SHARE real, cohort-shuffled and no edges, and LightGBM snapshot. No RGCN, RGAT, GAT or GraphSAGE.
+- SHARE layers: {', '.join(sorted({str(R[key(*f)].get('layer_impl')) for f in plan('gates') if f[1] == 'share'}))}.
 - A cell that fails a gate is dropped and reported here, never re-tuned.
 - Code commit of the fits: {values('git_commit')} (tree: {values('tree_state')}). Devices: {values('device')}. GPU: {values('gpu_name')}.
 """)

@@ -8,7 +8,8 @@ Follow-up to synth2, whose runner, constants and records are not changed. No tes
 
 The gates fit SHARE (real, cohort-shuffled, no edges) and LightGBM snapshot, never RGCN, RGAT, GAT or GraphSAGE. The full
 design is only listed here: the main run needs its own locked runner, addendum and lock. Seconds and memory of T1 and
-T2: spatial.synth2b_probe. Fits reuse synth2_runner.fit_graph and fit_lgbm, so their settings are synth2's.
+T2: spatial.synth2b_probe. Fits reuse synth2_runner.fit_graph and fit_lgbm, so their settings are synth2's. SHARE runs with
+the edge-wise layers of spatial.synth2b_layers (same function; the dense ones do not fit the GPU at R = 100 or 300).
 """
 from __future__ import annotations
 
@@ -119,8 +120,13 @@ def run_fit(cell: str, model: str, mode: str, seed: int, out: Path, device: str)
     from .code_version import code_version
 
     t0, pred = time.time(), Path(out).with_suffix(".npz")
-    rec = P.fit_lgbm(cell, model, seed, pred) if model in P.LGBM_MODELS else \
-        P.fit_graph(cell, model, mode, seed, True, pred, device)
+    if model in P.LGBM_MODELS:
+        rec = P.fit_lgbm(cell, model, seed, pred)
+    else:
+        from .synth2b_layers import LAYER_IMPL, edgewise_layers
+
+        with edgewise_layers():
+            rec = dict(P.fit_graph(cell, model, mode, seed, True, pred, device), layer_impl=LAYER_IMPL)
     if "git_commit" not in rec:  # LightGBM; train.fit has already stored it for SHARE
         rec.update(code_version())
     rec.update(cell=cell, shared_map=True, wall_seconds=round(time.time() - t0, 2))

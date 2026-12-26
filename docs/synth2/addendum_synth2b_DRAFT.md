@@ -49,7 +49,7 @@ Signal-only check (no model; validation day 800, generator seed 0): T1 oracle 0.
 
 **Fits.** kept cells (2) x 10 arms x 10 x 2 = **400** [SET if a cell is dropped: 200]. Fallback if time runs short: generator seeds 0 to 4 (200 fits), decided before the main run starts and never after a test number.
 
-**Models and settings:** exactly as synth2 addendum §4 (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW lr 1e-3, weight decay 1e-4, clip 1.0, L1 loss, at most 50 epochs, patience 4, fresh process per fit, B = 10 bases for SHARE, RGCN and RGAT). **Parameter counts are not matched (they differ by design)**: SHARE 95,969 and RGAT 146,913 on T1; SHARE 103,969 and RGAT 257,313 on T2 (RGAT's per-relation attention vectors grow with R). RGCN, GAT, GraphSAGE and the other counts: [SET from the probe]. They are reported in the results.
+**Models and settings:** as synth2 addendum §4 (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW lr 1e-3, weight decay 1e-4, clip 1.0, L1 loss, at most 50 epochs, patience 4, fresh process per fit, B = 10 bases for SHARE, RGCN and RGAT), with one change of implementation: **in T1 and T2, SHARE, RGCN and RGAT use edge-wise layers** (`src/spatial/synth2b_layers.py`) instead of the ported dense layers. The dense layer builds a [directed types, nodes, 64] tensor; on the GPU probe (2026-12-26, before any T1 or T2 model number) it ran out of memory on all four SHARE and RGAT runs (T2 training backward: one 6.22 GiB tensor on an 11.65 GiB card; T1 eval: 7.93 GiB). The edge-wise layers compute the same function from the bases per edge; a test shows outputs, gradients and attention weights equal to the dense layers within 1e-5 (float32) on small graphs with 60 and 200 types. They differ from the dense layers by float rounding only. R0, C1 and N (synth2) used the dense layers; the R = 30 reference column therefore compares the same function under two implementations. GAT and GraphSAGE use one relation and are unchanged. **Parameter counts are not matched (they differ by design)**: SHARE 95,969 and RGAT 146,913 on T1; SHARE 103,969 and RGAT 257,313 on T2 (RGAT's per-relation attention vectors grow with R). RGCN, GAT, GraphSAGE and the other counts: [SET from the probe]. They are reported in the results.
 
 **Device.** One GPU (`--device cuda`, `torch.cuda.set_per_process_memory_fraction(0.75)` is the first CUDA call in every process); LightGBM on the CPU. GPU runs are not bit-reproducible.
 
@@ -118,12 +118,13 @@ Null and negative results are reported in full: numbers and intervals, no claim 
 - `synth2.py` changed after `0c7dc8f` (§2). Six expected values in `tests/test_synth2.py` and two in `tests/test_synth2_runner.py` that listed the old cell set were extended to include T1 and T2; no assertion about R0, C1 or N was loosened.
 - The gates fitted SHARE and LightGBM only; the hypotheses were written after the signal-only numbers [SET: and after the gate numbers].
 - RGAT has more parameters than SHARE in these cells (§4).
+- The dense layers ran out of memory on the GPU at R = 100 and R = 300 (probe, before any T1 or T2 model number); T1 and T2 use edge-wise layers (§4). No setting other than that implementation changed.
 - GPU runs are not bit-reproducible.
 - Synthetic data is supporting evidence about what the encoders can represent. It is not evidence about real data, where SHARE has not beaten its controls (Stage A, AdventureWorks task A, SCG closed at the gate).
 
 ## 14. Before locking (owner)
 
 1. The gates have run; fill every [SET] (gate table, delta per kept cell, probe numbers, time budget, the code commit line).
-2. The locked main runner and analysis for synth2b exist (they do not yet: `synth2b_runner.py` only lists the 400-fit design) and are committed together with `DELTA` and the kept-cell list; that commit is X.
+2. The locked main runner and analysis for synth2b exist; the main runner must use the same edge-wise hook as the gate runner for SHARE, RGCN and RGAT, or T1 and T2 run out of memory again (they do not yet: `synth2b_runner.py` only lists the 400-fit design) and are committed together with `DELTA` and the kept-cell list; that commit is X.
 3. Copy the final text to `prereg/addendum_synth2b.md`, commit it, then write `prereg/LOCK_synth2b` with the sha256 of the committed file. Both are the owner's.
 4. Bring the commits to the GPU machine (git bundle) and start the main run only from a clean clone, after the Olist run has finished.
