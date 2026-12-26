@@ -178,7 +178,7 @@ def built(monkeypatch):
 def test_t_cells_fit_edgewise_and_the_synth2_cells_dense(built, tmp_path):
     before = P.run_fit("C1_g0", "share", "real", 0, tmp_path / "a.json")
     assert built == [E.l2.SHARELayer] * 2
-    for c in ("T1", "T2"):
+    for c in ("T1", "T2", "T3"):
         built.clear()
         rec = B.run_fit(f"{c}_g0", "share", "real", 0, tmp_path / f"{c}.json", "cpu")
         assert built == [E.EdgewiseSHARELayer] * 2 and rec["layer_impl"] == E.LAYER_IMPL

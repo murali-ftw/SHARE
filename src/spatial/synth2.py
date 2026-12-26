@@ -19,6 +19,7 @@ y_sig of node i at time t, from S_i = rows of node i with time <= t (0 if there 
   N          0
   T1, T2     the C1 rule with R = 100 and R = 300 relations (follow-up study synth2b, added after synth2 was locked
              and run; its own test lock, see required_lock)
+  T3         the C1 rule with R = 60: added after the T1/T2 gates (both dropped), the last thin-relation cell
 s_r = 1 / sqrt(R Var_train(term_r)). term_r is the per-relation mean that the rule sums: over all rows (R0), over
 non-junk rows (C2).
 y = y_sig / SD(y_sig on train day 700) + N(0, (1 - RHO) / RHO), so the oracle explains RHO of the variance on that day.
@@ -53,12 +54,12 @@ GRID = 10  # days between possible row times (91 time points)
 TRAIN_DAYS = tuple(range(T_VAL - WINDOW, T_START - 1, -WINDOW))
 SCALE_DAY = 700  # the last train day
 SKEW = {"R0": "heavy", "C1": "uniform", "C2": "uniform", "C4u": "uniform", "C4h": "heavy", "N": "heavy",
-        "T1": "uniform", "T2": "uniform"}
+        "T1": "uniform", "T2": "uniform", "T3": "uniform"}
 CELLS = tuple(SKEW)
-CELL_R = {"T1": 100, "T2": 300}  # every other cell: 30
-TOP_K_CELLS = ("C1", "T1", "T2")
-SYNTH2B_CELLS = ("T1", "T2")
-KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N", "T1", "T2")  # position = part of the RNG key: only append
+CELL_R = {"T1": 100, "T2": 300, "T3": 60}  # every other cell: 30
+TOP_K_CELLS = ("C1", "T1", "T2", "T3")
+SYNTH2B_CELLS = ("T1", "T2", "T3")
+KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N", "T1", "T2", "T3")  # position = part of the RNG key: only append
 RETIRED = ("C3",)
 GEN_SEEDS = tuple(range(10))
 
@@ -260,8 +261,8 @@ class Synth2Task(EntityTask):
 
 
 def required_lock(cell: Cell):
-    """The only lock that opens the cell's test split: lock.SYNTH2, which is valid since synth2 ran, or for T1 and T2
-    synth2b's own (prereg/LOCK_synth2b, the owner's to write)."""
+    """The only lock that opens the cell's test split: lock.SYNTH2, which is valid since synth2 ran, or for T1, T2
+    and T3 synth2b's own (prereg/LOCK_synth2b, the owner's to write)."""
     from . import lock
 
     if cell.id in SYNTH2B_CELLS:

@@ -1,8 +1,8 @@
-"""Synth2b (T1: R = 100, T2: R = 300; the C1 rule with thin relations): design, oracles and the validation gates.
+"""Synth2b (T1: R = 100, T2: R = 300, T3: R = 60; the C1 rule with thin relations): design, oracles and the validation gates.
 Follow-up to synth2, whose runner, constants and records are not changed. No test split anywhere here.
 
-    python -m spatial.synth2b_runner oracle                                 # T1_g0 and T2_g0 -> runs/synth2b/oracle/
-    python -m spatial.synth2b_runner batch --plan gates --device cuda [--dry-run] [--past-checkpoint]
+    python -m spatial.synth2b_runner oracle                                 # missing records only -> runs/synth2b/oracle/
+    python -m spatial.synth2b_runner batch --plan gates_t3 --device cuda [--dry-run] [--past-checkpoint] [--overwrite]
     python -m spatial.synth2b_runner gates                                  # table -> reports/synth2b_gates.md (no fits)
     python -m spatial.synth2b_runner batch --plan full --dry-run            # the 400-fit design and its time formula
 
@@ -10,6 +10,11 @@ The gates fit SHARE (real, cohort-shuffled, no edges) and LightGBM snapshot, nev
 design is only listed here: the main run needs its own locked runner, addendum and lock. Seconds and memory of T1 and
 T2: spatial.synth2b_probe. Fits reuse synth2_runner.fit_graph and fit_lgbm, so their settings are synth2's. SHARE runs with
 the edge-wise layers of spatial.synth2b_layers (same function; the dense ones do not fit the GPU at R = 100 or 300).
+
+T1 and T2 (plan gates, 16 fits) ran on 2026-12-26 and were both dropped; they are never run again. T3 (plan gates_t3,
+8 fits) was added after that, as the last thin-relation cell. Both plans keep their records in runs/synth2b/gates/, and
+the gate table reads all three cells from there. A batch never replaces a record unless --overwrite is given, which
+the T1/T2 plan refuses.
 """
 from __future__ import annotations
 
@@ -29,10 +34,11 @@ from . import synth2_runner as P
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "runs" / "synth2b"
 REPORT = REPO / "reports" / "synth2b_gates.md"
-# ---- the design (400 fits)
-CELLS = ("T1", "T2")  # = synth2.SYNTH2B_CELLS, which this module must not import (torch)
-RELATIONS = {"T1": 100, "T2": 300}
+# ---- the design
+CELLS = ("T1", "T2", "T3")  # = synth2.SYNTH2B_CELLS, which this module must not import (torch)
+RELATIONS = {"T1": 100, "T2": 300, "T3": 60}
 DELTA: dict[str, float] = {}  # PLACEHOLDER: the owner sets one margin per kept cell from the gate table, before the lock
+FULL_CELLS = ("T1", "T2")  # the listed 400-fit design, as drafted before the gates; T3 is in no main design yet
 FULL_ARMS = P.FULL_ARMS
 FULL_GEN_SEEDS, FULL_MODEL_SEEDS = tuple(range(10)), (0, 1)
 GATE_ARMS = tuple(("share", m) for m in P.MODES) + (("lgbm_snapshot", "tabular"),)
@@ -59,18 +65,28 @@ def cell_name(cell_id: str, g: int) -> str:
 
 
 GATE_CELLS = tuple(cell_name(c, 0) for c in CELLS)
+GATE_PLANS = {"gates": ("T1_g0", "T2_g0"), "gates_t3": ("T3_g0",)}
 
 
 def plan(name: str) -> list[tuple]:
     """(cell, model, mode, model seed, shared map). The map is on in every cell."""
-    if name == "gates":
-        fits = [(c, model, mode, s, True) for c in GATE_CELLS for model, mode in GATE_ARMS for s in FULL_MODEL_SEEDS]
+    if name in GATE_PLANS:
+        fits = [(c, model, mode, s, True) for c in GATE_PLANS[name] for model, mode in GATE_ARMS for s in FULL_MODEL_SEEDS]
         assert not {f[1] for f in fits} & set(FORBIDDEN_IN_GATES), "only SHARE and LightGBM snapshot run in the gates"
         return fits
     if name == "full":  # one generator seed after the other
         return [(cell_name(c, g), model, mode, s, True) for g in FULL_GEN_SEEDS for s in FULL_MODEL_SEEDS
-                for c in CELLS for model, mode in FULL_ARMS]
+                for c in FULL_CELLS for model, mode in FULL_ARMS]
     raise ValueError(name)
+
+
+def gate_fits() -> list[tuple]:
+    """Every fit the gate table reads: T1 and T2, then T3."""
+    return [f for name in GATE_PLANS for f in plan(name)]
+
+
+def records_dir(name: str, out_root: Path) -> Path:
+    return Path(out_root) / ("gates" if name in GATE_PLANS else name)
 
 
 # ---- validation only -------------------------------------------------------------------------------------------
@@ -113,7 +129,7 @@ def _oracles(c, sampler_seed: int = 0) -> dict:
 def run_fit(cell: str, model: str, mode: str, seed: int, out: Path, device: str) -> dict:
     """One gate fit in this process; nothing outside the gate plan."""
     fit = (cell, model, mode, seed, True)
-    if fit not in plan("gates"):
+    if fit not in gate_fits():
         raise ValueError(f"{P.key(*fit)} is not a gate fit of synth2b (SHARE and LightGBM snapshot, generator seed 0)")
     if device != P.fit_device(fit, device):
         raise ValueError(f"{model} runs on the CPU only")
@@ -146,9 +162,9 @@ def spawn(fit: tuple, out_dir: Path, device: str) -> int:
 def show_plan(name: str, out_root: Path = OUT, log=print) -> int:
     fits = plan(name)
     for f in fits:
-        log(f"  {'done  ' if (out_root / name / f'{P.key(*f)}.json').exists() else 'to run'} {P.key(*f)}")
+        log(f"  {'done  ' if (records_dir(name, out_root) / f'{P.key(*f)}.json').exists() else 'to run'} {P.key(*f)}")
     if name == "full":
-        log(f"{len(CELLS)} cells x {len(FULL_ARMS)} arms x {len(FULL_GEN_SEEDS)} generator seeds x "
+        log(f"{len(FULL_CELLS)} cells x {len(FULL_ARMS)} arms x {len(FULL_GEN_SEEDS)} generator seeds x "
             f"{len(FULL_MODEL_SEEDS)} model seeds = {len(fits)} fits (before any cell is dropped at the gates)")
         log(TIME_FORMULA)
     else:
@@ -156,20 +172,27 @@ def show_plan(name: str, out_root: Path = OUT, log=print) -> int:
     return 0
 
 
-def run_gates(device: str, log=print, spawn_fit=spawn, now=time.time, past_checkpoint=False, out_root: Path = OUT) -> int:
-    """The gate batch: synth2_runner.run_batch on this module's plan. Resumes; stops at the first failed fit."""
-    out_dir, fits = Path(out_root) / "gates", plan("gates")
+def run_gates(device: str, log=print, spawn_fit=spawn, now=time.time, past_checkpoint=False, out_root: Path = OUT,
+              name: str = "gates", overwrite: bool = False) -> int:
+    """One gate plan, as synth2_runner.run_batch. Resumes: a fit whose record exists is not run and its record is not
+    touched, unless overwrite is set (never for T1 and T2). Stops at the first failed fit."""
+    if name not in GATE_PLANS:
+        raise ValueError(f"{name} is not a gate plan {tuple(GATE_PLANS)}")
+    if overwrite and name == "gates":
+        raise ValueError("the T1 and T2 gate records are final: they are never overwritten")
+    out_dir, fits = records_dir(name, out_root), plan(name)
     out_dir.mkdir(parents=True, exist_ok=True)
-    log(f"gates: {len(fits)} fits")
+    log(f"{name}: {len(fits)} fits")
     start, limit_h = now(), P.CHECKPOINT_FACTOR * TYPICAL_GATE_HOURS
     for i, f in enumerate(fits):
         k = P.key(*f)
         path = out_dir / f"{k}.json"
-        if path.exists():
+        if path.exists() and not overwrite:
             made_on = json.loads(path.read_text())["device"]
             if made_on != P.fit_device(f, device):
                 log(f"{k} was made on {made_on}, this batch asks for {P.fit_device(f, device)}: not mixing devices")
                 return P.EXIT_DEVICE
+            log(f"[{i + 1}/{len(fits)}] {k} has a record: kept, not run")
             continue
         if now() - start > limit_h * 3600 and not past_checkpoint:
             log(f"CHECKPOINT: more than {limit_h:.1f} h (2 x typical); rerun with --past-checkpoint to continue")
@@ -187,7 +210,7 @@ def run_gates(device: str, log=print, spawn_fit=spawn, now=time.time, past_check
         if (rec.get("peak_rss_gb") or 0) > P.MEMORY_STOP_GB:
             log(f"peak memory above {P.MEMORY_STOP_GB:.0f} GB: stop")
             return P.EXIT_MEMORY
-    log("GATES_DONE")
+    log(f"{name.upper()}_DONE")
     return 0
 
 
@@ -201,9 +224,13 @@ def main(argv=None) -> int:
     f.add_argument("--seed", type=int, required=True, choices=FULL_MODEL_SEEDS)
     f.add_argument("--device", required=True, choices=P.DEVICES)
     f.add_argument("--out", required=True)
-    sp.add_parser("oracle")
-    b = sp.add_parser("batch")
-    b.add_argument("--plan", required=True, choices=("gates", "full"))
+    sp.add_parser("oracle", help="write the oracle records that are missing; an existing one is never overwritten")
+    keeps = "A fit whose record exists is skipped and its record is kept; only --overwrite replaces it."
+    b = sp.add_parser("batch", help=f"run or list one plan. {keeps}", description=keeps)
+    b.add_argument("--plan", required=True, choices=(*GATE_PLANS, "full"),
+                   help="gates: T1 and T2 (done, both dropped; not to be run again); gates_t3: T3; full: list only")
+    b.add_argument("--overwrite", action="store_true",
+                   help="run every fit of the plan again and replace its existing record; refused for --plan gates")
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--past-checkpoint", action="store_true")
     b.add_argument("--device", choices=P.DEVICES, help="device of the SHARE fits (required to run)")
@@ -214,6 +241,9 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "oracle":
         for c in GATE_CELLS:
+            if (OUT / "oracle" / f"{c}.json").exists():
+                print(f"{c}: has an oracle record, kept")
+                continue
             o = oracles(c)
             P.write_json(OUT / "oracle" / f"{c}.json", o)
             print(f"{c}: oracle {o['oracle_val_nmae']:.4f}, row-oracle {o['row_oracle_val_nmae']:.4f}, mean-pred "
@@ -228,9 +258,12 @@ def main(argv=None) -> int:
         return show_plan(a.plan, OUT)
     if a.plan == "full":
         ap.error("the full design is only listed here (--dry-run): it needs its own addendum, lock and locked runner")
+    if a.overwrite and a.plan == "gates":
+        ap.error("the T1 and T2 gate records are final: --overwrite is refused for --plan gates")
     if a.device is None:
         ap.error("give --device cuda (or cpu)")
-    return run_gates(a.device, log=lambda s: print(s, flush=True), past_checkpoint=a.past_checkpoint)
+    return run_gates(a.device, log=lambda s: print(s, flush=True), past_checkpoint=a.past_checkpoint,
+                     name=a.plan, overwrite=a.overwrite)
 
 
 if __name__ == "__main__":

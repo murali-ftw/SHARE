@@ -20,9 +20,10 @@ import sys
 import time
 from pathlib import Path
 
-from .synth2b_runner import GATE_CELLS
+from .synth2b_runner import GATE_PLANS
 
 REPO = Path(__file__).resolve().parents[2]
+GATE_CELLS = GATE_PLANS["gates"]  # T1 and T2; T3 is smaller and is not probed
 MODELS = ("share", "rgat")
 EPOCHS = 2
 MARK = "PROBE "  # the child's result line

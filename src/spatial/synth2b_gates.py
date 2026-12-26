@@ -1,8 +1,9 @@
-"""Synth2b gate table (T1, T2) from validation records. No fits. The signal-cell formulas and thresholds are those of
+"""Synth2b gate table (T1, T2, T3) from validation records. No fits. The signal-cell formulas and thresholds are those of
 synth2_gates.py, copied and not redefined (tests/test_synth2b.py compares the two on the same numbers).
 
 Difference in scope only: synth2b has no null cell, so G4 (null cells only) and the null branch of G1 have nothing to
 test. delta = 0.10 x (mean SHARE no-edge - row-oracle), per cell. A cell that fails a gate is dropped, never re-tuned.
+T1 and T2 ran first (plan gates); T3 was added after their result (plan gates_t3). One code path for all three.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import numpy as np
 
 from .planted_gates import _vals, load
 from .synth2_runner import key
-from .synth2b_runner import FORBIDDEN_IN_GATES, GATE_CELLS, plan
+from .synth2b_runner import FORBIDDEN_IN_GATES, GATE_CELLS, gate_fits
 
 GATES = ("G1", "G2", "G3", "G5", "G6", "G7")
 
@@ -21,7 +22,7 @@ GATES = ("G1", "G2", "G3", "G5", "G6", "G7")
 def evaluate_gates(R: dict, O: dict) -> dict:
     """R: key -> record; O: cell -> oracle result. {cell: numbers and pass/fail per gate}."""
     assert not {r.split("__")[1] for r in R} & set(FORBIDDEN_IN_GATES), "a graph baseline was fitted in the gates"
-    missing = [key(*f) for f in plan("gates") if key(*f) not in R] + [f"oracle {c}" for c in GATE_CELLS if c not in O]
+    missing = [key(*f) for f in gate_fits() if key(*f) not in R] + [f"oracle {c}" for c in GATE_CELLS if c not in O]
     if missing:
         raise ValueError(f"gate records missing: {', '.join(missing)}")
     m, sd = (lambda x: float(np.mean(x))), (lambda x: float(st.stdev(x)))
@@ -66,18 +67,22 @@ def gate_report(cells: dict) -> str:
 def write_report(records_dir: Path, oracle_dir: Path, path: Path) -> str:
     R, O = load(records_dir, oracle_dir)
     table = gate_report(evaluate_gates(R, O))
-    values = lambda k: ", ".join(sorted({str(R[key(*f)].get(k)) for f in plan("gates")}))
-    path.write_text(f"""# Synth2b gates (T1: R = 100, T2: R = 300)
+    values = lambda k: ", ".join(sorted({str(R[key(*f)].get(k)) for f in gate_fits()}))
+    commits = lambda c: ", ".join(sorted({f"{r.get('git_commit')} (tree: {r.get('tree_state')})" for r in
+                                          (R[key(*f)] for f in gate_fits() if f[0] == c)}))
+    path.write_text(f"""# Synth2b gates (T1: R = 100, T2: R = 300, T3: R = 60)
 
 Validation NMAE, generator seed 0, model seeds 0 and 1 (SD across model seeds in brackets). Output of `python -m spatial.synth2b_runner gates`. No test label was read.
 
 {table}
 
+- T3 was added after the T1 and T2 gate results were known, as the last thin-relation cell. The T1 and T2 rows come from their original records; those fits were not run again.
 - Gates and thresholds are synth2's (`docs/synth2/spec.md`), unchanged. G4 applies to null cells only and synth2b has none.
 - delta = 0.10 x (SHARE no edges - row-oracle), per cell.
 - Fitted for the gates: SHARE real, cohort-shuffled and no edges, and LightGBM snapshot. No RGCN, RGAT, GAT or GraphSAGE.
-- SHARE layers: {', '.join(sorted({str(R[key(*f)].get('layer_impl')) for f in plan('gates') if f[1] == 'share'}))}.
+- SHARE layers: {', '.join(sorted({str(R[key(*f)].get('layer_impl')) for f in gate_fits() if f[1] == 'share'}))}.
 - A cell that fails a gate is dropped and reported here, never re-tuned.
-- Code commit of the fits: {values('git_commit')} (tree: {values('tree_state')}). Devices: {values('device')}. GPU: {values('gpu_name')}.
+- Code commit of the fits: {'; '.join(f'{c}: {commits(c)}' for c in GATE_CELLS)}.
+- Devices: {values('device')}. GPU: {values('gpu_name')}.
 """)
     return table
