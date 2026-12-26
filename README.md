@@ -1,6 +1,6 @@
-# SHARE3: SupplyGraph (SCG) data and documents
+# SHARE3: SupplyGraph (SCG) and Olist data and documents
 
-This workspace holds the SupplyGraph (SCG) data and the planning, audit and decision documents for the SCG study in the SHARE spatial-encoder benchmark. It has no benchmark code. The SCG code lives in the SHARE repository on branch `testing`, and this workspace is a separate git history (branch `implementation`) that is not merged with it. SCG was closed at the validation gate on 2026-12-25. No test label was opened and no main run was made.
+This workspace holds the SupplyGraph (SCG) and Olist data and the planning, audit and decision documents for those two studies in the SHARE spatial-encoder benchmark. The sections below cover SCG first, then Olist. It has no benchmark code. The SCG code lives in the SHARE repository on branch `testing`, and this workspace is a separate git history (branch `implementation`) that is not merged with it. SCG was closed at the validation gate on 2026-12-25. No test label was opened and no main run was made.
 
 ## Results in short
 
@@ -38,6 +38,29 @@ The gate report is in the SHARE repository at `docs/06-supplygraph/gates.md`.
 
 **Licence:** Zenodo says CC BY 4.0 and GitHub says LGPL-2.1. This is not resolved, and must be settled before any paper cites the data.
 
+## Olist
+
+The Brazilian e-commerce data (Kaggle olistbr/brazilian-ecommerce, CC BY-NC-SA 4.0; raw files are not redistributed and are git-ignored in `data/olist/raw/`). Two tasks, both ROC-AUC: O1 late delivery and O2 review score of 2 or less. The audits, the addendum drafts and the validation gate output are in `docs/olist/`; the locked addendum and the code are in the SHARE repository on `testing` (`prereg/addendum_olist.md`).
+
+The test split was opened once, after the lock (220 fits). Test ROC-AUC for O1 and O2: SHARE 0.5068 and 0.5878; RGCN 0.5278 and 0.5804; RGAT 0.5181 and 0.5874; LightGBM snapshot 0.7132 and 0.4968. The "SHARE works" condition was met in neither task. The O1 time shift is unexplained; only post-hoc diagnostics exist.
+
+| File | Content |
+|---|---|
+| [docs/olist/audit.md](docs/olist/audit.md), [audit_o2.md](docs/olist/audit_o2.md) | Read-only data audits (tables, label rates, leak checks) |
+| [docs/olist/addendum_olist_DRAFT.md](docs/olist/addendum_olist_DRAFT.md), [addendum_olist.md](docs/olist/addendum_olist.md) | Draft and the text locked on `testing` |
+| [docs/olist/gate_report_raw.txt](docs/olist/gate_report_raw.txt) | Raw validation gate output |
+
+## Repositories and branches
+
+| Folder on the Mac | Branch | Content |
+|---|---|---|
+| SHARE | `testing` | Benchmark code, locked pre-registrations, reports |
+| SHARE2 | `comparison` | AdventureWorks data, labels and results |
+| SHARE3 (this workspace) | `implementation` | SupplyGraph and Olist data and documents; no code to run the benchmark |
+| SHARE4 | `synth2`, `final` | Synthetic studies |
+
+The histories are separate and are not merged.
+
 ## Reference
 
 - [Dataset audit](docs/dataset.md), [use cases (tasks T1 to T5)](docs/usecase.md)
@@ -48,7 +71,8 @@ The gate report is in the SHARE repository at `docs/06-supplygraph/gates.md`.
 | Folder | Content |
 |---|---|
 | `data/scg/` | SCG raw files. Git-ignored |
-| `docs/` | Audit, use cases, decisions and progress |
+| `data/olist/` | Olist raw files. Git-ignored |
+| `docs/` | Audit, use cases, decisions and progress; `docs/olist/` for Olist |
 | `requirements.txt` | Packages for the inspection scripts |
 | `venv/` | Python 3.12 environment. Git-ignored |
 
