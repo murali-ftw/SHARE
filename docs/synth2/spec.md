@@ -1,6 +1,6 @@
-# Synth2: where does SHARE's mechanism pay off? (spec, DRAFT, not locked)
+# Synth2: where does SHARE's mechanism pay off? (spec)
 
-Branch `synth2`, off `final` at c8151b4 + cc93ab4. Drafted 2026-12-26. Nothing here is pre-registered until the addendum is committed and `prereg/LOCK_synth2` holds its sha256 (owner writes both).
+Branch `synth2`, off `final` at c8151b4 + cc93ab4. Drafted 2026-12-26. **Locked 2026-12-26:** code commit `0c7dc8f`, addendum `prereg/addendum_synth2.md` (commit `e018e29`), `prereg/LOCK_synth2` (commit `73e5219`). Main run finished (600 fits, no failures); results in `reports/synth2_results.md`. The gate result section near the end records which cells were dropped and why.
 
 ## Purpose
 

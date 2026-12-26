@@ -24,6 +24,25 @@ Test NMAE (lower is better), mean over 3 generator seeds, each averaged over 2 m
 
 These results cover generated data built with a per-relation-mean target, which RGCN computes directly. They show what the encoders can represent. They are not evidence about real data. Full tables, intervals and labels: [reports/planted_results.md](reports/planted_results.md).
 
+## Synth2: where does SHARE's mechanism pay off?
+
+A second synthetic study, built to contain the mechanisms SHARE has (one shared attention vector over relation-transformed messages, softmax across all neighbours). It is a capability demonstration, not a superiority claim. 600 fits (3 cells x 10 arms x 10 generator seeds x 2 model seeds), all finished, no failures, test split opened only after the lock. Test NMAE, lower is better, mean over 10 generator seeds.
+
+| Model | R0 reference (heavy, per-relation mean) | C1 needle (top 2 rows by relevance) | N null |
+|---|---|---|---|
+| SHARE | 0.7085 | 0.7050 | 0.7973 |
+| RGCN | 0.6453 | 0.7924 | 0.7970 |
+| RGAT | 0.7221 | 0.7052 | 0.7975 |
+| GAT | 0.8986 | 0.8548 | 0.7969 |
+| SHARE, no edges | 0.9046 | 0.8581 | 0.7969 |
+| LightGBM + rich aggregates | 0.7324 | 0.7698 | 0.7975 |
+
+- **R0:** RGCN is better than SHARE by 0.063, as in the planted study; SHARE and RGAT are equivalent within the margin. Attention costs where the rule is a per-relation mean.
+- **C1:** SHARE beats RGCN (+0.087), GAT and GraphSAGE (about +0.15) and LightGBM with rich aggregates (+0.065), all beyond the margin. SHARE and RGAT are equivalent (difference +0.0002). What pays off is attention over relation-transformed messages, not SHARE's one shared attention vector over RGAT's per-relation vectors.
+- **N:** every arm is equivalent to no edges.
+- **Cells dropped:** C3 (design flaw), C4u and C4h (failed G1 at the design review) and C2 (failed G5 at the validation gate, 0.488 against 0.5). None was re-tuned. The attention result therefore rests on C1 alone.
+- Wording for a win: "SHARE beat X in a regime built to contain the mechanism it uses. This shows capability, not general superiority." Full tables, intervals and labels: [reports/synth2_results.md](reports/synth2_results.md).
+
 ## Study map
 
 | Item | Status | Where |
@@ -31,11 +50,14 @@ These results cover generated data built with a per-relation-mean target, which 
 | Stage A on rel-trial (history of the base snapshot) | finished, locked | `prereg/addendum.md`, `prereg/LOCK`, `reports/stageA_results.md` |
 | Planted study, 7 cells, 378 fits | finished, locked | `prereg/addendum_planted.md`, `prereg/LOCK_planted`, [results](reports/planted_results.md) |
 | Deviation after the lock: torch version check in the analysis | recorded | [prereg/deviations.md](prereg/deviations.md) |
+| Synth2 study, 3 cells, 600 fits | finished, locked (addendum `e018e29`, lock `73e5219`, code `0c7dc8f`) | `prereg/addendum_synth2.md`, `prereg/LOCK_synth2`, [results](reports/synth2_results.md), [spec](docs/synth2/spec.md) |
+| Synth2b, thin relations (SHARE vs RGAT) | planned, not started | [spec](docs/synth2/spec.md), last section |
 
 ## Reference
 
 - [Study notes, decisions and progress](docs/synth/README.md), [decision log](docs/synth/decisions.md), [progress](docs/synth/progress.md)
 - [Planted addendum](prereg/addendum_planted.md) and its [lock](prereg/LOCK_planted)
+- [Synth2 addendum](prereg/addendum_synth2.md) and its [lock](prereg/LOCK_synth2)
 - [Gate report](reports/planted_gates.md) (validation only), [mechanism figures](reports/planted_mechanism_attention.svg)
 
 ## Layout
@@ -62,5 +84,11 @@ The main run used the GPU machine, from a clean clone at commit `f8fcdf1`:
 The runner refuses to start unless the tree is clean, the pinned code commit `263878e` is an ancestor of HEAD, and only `prereg/` changed since. The analysis commit `7fe4b42` changed code after the pin, so a rerun must start from `f8fcdf1`. GPU runs are not bit-reproducible: a rerun gives slightly different numbers. The analysis runs from this checkout:
 
     PYTHONPATH=src python -m spatial.planted_analysis
+
+The synth2 main run (branch `synth2`) used the GPU machine, from a clean clone at commit `73e5219` (code commit `0c7dc8f`):
+
+    PYTHONPATH=src python -m spatial.synth2_main --list
+    PYTHONPATH=src python -m spatial.synth2_main --device cuda
+    PYTHONPATH=src python -m spatial.synth2_analysis
 
 Graph layers are ported from earlier repositories; sources and hashes are in [PORTS.md](PORTS.md).

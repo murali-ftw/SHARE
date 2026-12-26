@@ -8,13 +8,13 @@ The code in this folder is a snapshot of the SHARE branch `planted`, commit `34c
 
 | What | Where |
 |---|---|
-| Generator (Phase 2 draft, not approved) | `src/spatial/planted.py` |
-| Gates G1 to G6 (validation only, all passed) | `src/spatial/planted_gates.py`, `reports/planted_gates.md` |
+| Generator (frozen) | `src/spatial/planted.py` |
+| Gates G1 to G7 (validation only, all passed) | `src/spatial/planted_gates.py`, `reports/planted_gates.md` |
 | Runner (graph fits, LightGBM, oracles, batch plans) | `src/spatial/planted_runner.py` |
 | Stop report with the open decisions | `reports/planted_stop.md` |
 | Tests | `tests/test_planted.py`, `tests/test_planted_runner.py` |
 
-Not in the snapshot: the draft `prereg/addendum_planted.md` (it was never committed), the locked runner (preflight, test evaluation under `LOCK_planted`, analysis), and `prereg/LOCK_planted`.
+Not in the snapshot, added later in this repository: `prereg/addendum_planted.md` and `prereg/LOCK_planted`, the locked runner (`planted_main`) and the analysis. The planted study is finished (378 fits); results in `reports/planted_results.md`. The follow-up study is in `docs/synth2/`.
 
 ## Design in one paragraph
 
