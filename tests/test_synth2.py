@@ -34,13 +34,13 @@ def no_synth2_lock(tmp_path, monkeypatch):
 
 # ---- cells and scaffold ----------------------------------------------------------------------------------------
 def test_cells_names_and_frozen_values():
-    assert synth2.CELLS == ("R0", "C1", "C2", "C4u", "C4h", "N") and synth2.GEN_SEEDS == tuple(range(10))
-    assert {c for c in synth2.CELLS if synth2.SKEW[c] == "uniform"} == {"C1", "C2", "C4u"}
+    assert synth2.CELLS == ("R0", "C1", "C2", "C4u", "C4h", "N", "T1", "T2") and synth2.GEN_SEEDS == tuple(range(10))
+    assert {c for c in synth2.CELLS if synth2.SKEW[c] == "uniform"} == {"C1", "C2", "C4u", "T1", "T2"}
     for c in synth2.CELLS:
         for g in synth2.GEN_SEEDS:
             cell = synth2.Cell(c, g)
             assert synth2.cell_from_name(cell.name) == synth2.cell_from_name(f"synth2-{cell.name}") == cell
-            assert (cell.R, cell.n_nodes, cell.total_rows) == (30, 2500, 300_000)
+            assert (cell.R, cell.n_nodes, cell.total_rows) == ({"T1": 100, "T2": 300}.get(c, 30), 2500, 300_000)
     with pytest.raises(ValueError, match="unknown cell"):
         synth2.Cell("C4")
     with pytest.raises(ValueError, match="C3 is retired"):
@@ -53,10 +53,11 @@ def test_cells_names_and_frozen_values():
 
 def test_rng_keys_are_new_and_differ_between_cells_and_seeds():
     keys = {tuple(synth2.rng_key(synth2.Cell(c, g))) for c in synth2.CELLS for g in synth2.GEN_SEEDS}
-    assert len(keys) == 60 and all(k[0] == synth2.RNG_KEY != 20261223 for k in keys)
+    assert len(keys) == 80 and all(k[0] == synth2.RNG_KEY != 20261223 for k in keys)
     # C3 keeps its place (3), so its retirement moved no other cell's graph
     assert {c: synth2.rng_key(synth2.Cell(c, 7)) for c in synth2.CELLS} == {
-        c: [20261226, 30, i, 7] for c, i in (("R0", 0), ("C1", 1), ("C2", 2), ("C4u", 4), ("C4h", 5), ("N", 6))}
+        c: [20261226, 30, i, 7] for c, i in (("R0", 0), ("C1", 1), ("C2", 2), ("C4u", 4), ("C4h", 5), ("N", 6))} | {
+        "T1": [20261226, 100, 7, 7], "T2": [20261226, 300, 8, 7]}
 
 
 def test_skew_ratio_per_cell():
@@ -148,7 +149,7 @@ def rows_by_node(ds, day, nodes):
 
 def by_hand(w, rows, c):
     p, q = [w.u[r] @ x for r, x in rows], [w.v @ x for _, x in rows]
-    if c == "C1":
+    if c in ("C1", "T1", "T2"):
         top = sorted(range(len(rows)), key=lambda j: -q[j])[:2]
         return (p[top[0]] + p[top[1]]) / 2 if len(rows) >= 2 else 0.0
     if not rows:

@@ -40,7 +40,7 @@ def test_full_plan_is_the_600_fit_design():
     assert Counter(f[3] for f in fits) == {0: 300, 1: 300} and all(f[4] for f in fits)
     assert len(P.FULL_ARMS) == 10 and P.FULL_ARMS[-1] == ("lgbm_snapshot_rich", "tabular")
     assert [P.parse_cell(f[0])[1] for f in fits] == sorted(P.parse_cell(f[0])[1] for f in fits)  # seed by seed
-    assert P.CELLS == synth2.CELLS and set(A.TITLES) == set(P.GATE_CELLS) and set(M.ARM.values()) == set(A.NAMES)
+    assert P.CELLS + synth2.SYNTH2B_CELLS == synth2.CELLS and set(A.TITLES) == set(P.GATE_CELLS) and set(M.ARM.values()) == set(A.NAMES)
 
 
 def test_gate_plan_and_cell_names():
@@ -55,7 +55,7 @@ def test_gate_plan_and_cell_names():
 
 
 def test_the_runner_never_reaches_a_dropped_cell(tmp_path):
-    assert P.CELLS == synth2.CELLS and set(P.CELLS) - set(P.GATE_CELLS) == {"C4u", "C4h"}  # still in the generator
+    assert P.CELLS + synth2.SYNTH2B_CELLS == synth2.CELLS and set(P.CELLS) - set(P.GATE_CELLS) == {"C4u", "C4h"}  # still in the generator
     assert set(P.DROPPED_BEFORE_GATE) == {"C3", "C4u", "C4h"} and set(P.DROPPED_AT_GATE) == {"C2"}
     reached = {f[0].rsplit("_g", 1)[0] for name in ("gates", "timing", "full") for f in P.plan(name)}
     assert reached == {"R0", "C1", "N"} == set(P.GATE_CELLS) - set(P.DROPPED_AT_GATE)

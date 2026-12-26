@@ -1,0 +1,82 @@
+"""Synth2b gate table (T1, T2) from validation records. No fits. The signal-cell formulas and thresholds are those of
+synth2_gates.py, copied and not redefined (tests/test_synth2b.py compares the two on the same numbers).
+
+Difference in scope only: synth2b has no null cell, so G4 (null cells only) and the null branch of G1 have nothing to
+test. delta = 0.10 x (mean SHARE no-edge - row-oracle), per cell. A cell that fails a gate is dropped, never re-tuned.
+"""
+from __future__ import annotations
+
+import statistics as st
+from pathlib import Path
+
+import numpy as np
+
+from .planted_gates import _vals, load
+from .synth2_runner import key
+from .synth2b_runner import FORBIDDEN_IN_GATES, GATE_CELLS, plan
+
+GATES = ("G1", "G2", "G3", "G5", "G6", "G7")
+
+
+def evaluate_gates(R: dict, O: dict) -> dict:
+    """R: key -> record; O: cell -> oracle result. {cell: numbers and pass/fail per gate}."""
+    assert not {r.split("__")[1] for r in R} & set(FORBIDDEN_IN_GATES), "a graph baseline was fitted in the gates"
+    missing = [key(*f) for f in plan("gates") if key(*f) not in R] + [f"oracle {c}" for c in GATE_CELLS if c not in O]
+    if missing:
+        raise ValueError(f"gate records missing: {', '.join(missing)}")
+    m, sd = (lambda x: float(np.mean(x))), (lambda x: float(st.stdev(x)))
+    cells = {}
+    for c in GATE_CELLS:
+        re, sh, no = _vals(R, c, "share", "real"), _vals(R, c, "share", "shuffled_cohort"), _vals(R, c, "share", "none")
+        lg, o = _vals(R, c, "lgbm_snapshot", "tabular"), O[c]
+        x = dict(oracle=o["oracle_val_nmae"], row_oracle=o["row_oracle_val_nmae"], mean_pred=o["mean_val_nmae"],
+                 real=m(re), real_sd=sd(re), shuffled=m(sh), shuffled_sd=sd(sh), none=m(no), none_sd=sd(no),
+                 lgbm_snapshot=m(lg), gap=m(no) - o["row_oracle_val_nmae"])
+        x["delta"] = 0.10 * x["gap"]
+        x["sdd"] = 2.8 * np.sqrt(2) * x["real_sd"] / np.sqrt(6)
+        x["gates"] = dict(
+            G1=x["mean_pred"] - x["oracle"] >= 0.20,
+            G2=abs(x["row_oracle"] - x["oracle"]) <= 0.02,
+            G3=x["shuffled"] - x["real"] > 2 * max(x["real_sd"], x["shuffled_sd"]),
+            G5=(x["none"] - x["real"]) / x["gap"] >= 0.5,
+            G6=x["sdd"] <= x["delta"],
+            G7=x["mean_pred"] - x["lgbm_snapshot"] <= x["delta"])
+        cells[c] = x
+    return cells
+
+
+def gate_report(cells: dict) -> str:
+    """synth2_gates' table, then the kept and the dropped cells."""
+    lines = ["| cell | oracle | row-oracle | mean-pred | SHARE real | shuffled | none | LGBM snapshot | delta | SDD | gates |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for c, x in cells.items():
+        gates = ", ".join(f"{k} {'pass' if v else 'FAIL'}" for k, v in sorted(x["gates"].items()))
+        lines.append(f"| {c} | {x['oracle']:.4f} | {x['row_oracle']:.4f} | {x['mean_pred']:.4f} | {x['real']:.4f} "
+                     f"({x['real_sd']:.4f}) | {x['shuffled']:.4f} ({x['shuffled_sd']:.4f}) | {x['none']:.4f} | "
+                     f"{x['lgbm_snapshot']:.4f} | {x['delta']:.4f} | {x['sdd']:.4f} | {gates} |")
+    lines.append("")
+    for c, x in cells.items():
+        failed = [k for k, v in x["gates"].items() if not v]
+        numbers = (f"G1 {x['mean_pred'] - x['oracle']:.3f}, G2 {abs(x['row_oracle'] - x['oracle']):.3f}, "
+                   f"G5 {(x['none'] - x['real']) / x['gap']:.3f}")
+        lines.append(f"- **{c}: {'DROPPED, fails ' + ', '.join(failed) if failed else 'passes every gate'}** ({numbers}).")
+    return "\n".join(lines)
+
+
+def write_report(records_dir: Path, oracle_dir: Path, path: Path) -> str:
+    R, O = load(records_dir, oracle_dir)
+    table = gate_report(evaluate_gates(R, O))
+    values = lambda k: ", ".join(sorted({str(R[key(*f)].get(k)) for f in plan("gates")}))
+    path.write_text(f"""# Synth2b gates (T1: R = 100, T2: R = 300)
+
+Validation NMAE, generator seed 0, model seeds 0 and 1 (SD across model seeds in brackets). Output of `python -m spatial.synth2b_runner gates`. No test label was read.
+
+{table}
+
+- Gates and thresholds are synth2's (`docs/synth2/spec.md`), unchanged. G4 applies to null cells only and synth2b has none.
+- delta = 0.10 x (SHARE no edges - row-oracle), per cell.
+- Fitted for the gates: SHARE real, cohort-shuffled and no edges, and LightGBM snapshot. No RGCN, RGAT, GAT or GraphSAGE.
+- A cell that fails a gate is dropped and reported here, never re-tuned.
+- Code commit of the fits: {values('git_commit')} (tree: {values('tree_state')}). Devices: {values('device')}. GPU: {values('gpu_name')}.
+""")
+    return table

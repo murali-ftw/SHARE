@@ -17,6 +17,8 @@ y_sig of node i at time t, from S_i = rows of node i with time <= t (0 if there 
   C2         sum_r s_r mean over the non-junk rows of S_ir of p_j
   C4u, C4h   sum_{j in S_i} softmax_j(BETA q_j) p_j
   N          0
+  T1, T2     the C1 rule with R = 100 and R = 300 relations (follow-up study synth2b, added after synth2 was locked
+             and run; its own test lock, see required_lock)
 s_r = 1 / sqrt(R Var_train(term_r)). term_r is the per-relation mean that the rule sums: over all rows (R0), over
 non-junk rows (C2).
 y = y_sig / SD(y_sig on train day 700) + N(0, (1 - RHO) / RHO), so the oracle explains RHO of the variance on that day.
@@ -50,9 +52,13 @@ T_START, T_END, T_VAL, T_TEST, WINDOW = 100, 1000, 800, 900, 100
 GRID = 10  # days between possible row times (91 time points)
 TRAIN_DAYS = tuple(range(T_VAL - WINDOW, T_START - 1, -WINDOW))
 SCALE_DAY = 700  # the last train day
-SKEW = {"R0": "heavy", "C1": "uniform", "C2": "uniform", "C4u": "uniform", "C4h": "heavy", "N": "heavy"}
+SKEW = {"R0": "heavy", "C1": "uniform", "C2": "uniform", "C4u": "uniform", "C4h": "heavy", "N": "heavy",
+        "T1": "uniform", "T2": "uniform"}
 CELLS = tuple(SKEW)
-KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N")  # position = part of the RNG key: never reorder or remove
+CELL_R = {"T1": 100, "T2": 300}  # every other cell: 30
+TOP_K_CELLS = ("C1", "T1", "T2")
+SYNTH2B_CELLS = ("T1", "T2")
+KEY_ORDER = ("R0", "C1", "C2", "C3", "C4u", "C4h", "N", "T1", "T2")  # position = part of the RNG key: only append
 RETIRED = ("C3",)
 GEN_SEEDS = tuple(range(10))
 
@@ -61,7 +67,7 @@ GEN_SEEDS = tuple(range(10))
 class Cell:
     id: str            # one of CELLS
     gen_seed: int = 0
-    R: int = 30
+    R: int | None = None  # None: the cell's own number of relations
     n_nodes: int = 2500
     total_rows: int = 300_000
 
@@ -70,6 +76,8 @@ class Cell:
             raise ValueError(f"cell {self.id} is retired (docs/synth2/spec.md, design review)")
         if self.id not in SKEW:
             raise ValueError(f"unknown cell {self.id!r}, expected one of {CELLS}")
+        if self.R is None:
+            object.__setattr__(self, "R", CELL_R.get(self.id, 30))
 
     @property
     def skew(self) -> str:
@@ -173,7 +181,7 @@ class Synth2World:
         if c in ("R0", "C2"):
             return self.s @ self.terms(group, rows, n)
         cnt = np.bincount(group, minlength=n)
-        if c == "C1":
+        if c in TOP_K_CELLS:
             order = np.lexsort((-self.q[rows], group))  # by group, highest q first
             first = np.concatenate([[0], np.cumsum(cnt)])[group[order]]
             top = order[np.arange(len(order)) - first < TOP_K]
@@ -251,15 +259,25 @@ class Synth2Task(EntityTask):
                      pkey_col=None, time_col="timestamp")
 
 
+def required_lock(cell: Cell):
+    """The only lock that opens the cell's test split: lock.SYNTH2, which is valid since synth2 ran, or for T1 and T2
+    synth2b's own (prereg/LOCK_synth2b, the owner's to write)."""
+    from . import lock
+
+    if cell.id in SYNTH2B_CELLS:
+        return lock.LockSpec("prereg/addendum_synth2b.md", "prereg/LOCK_synth2b")
+    return lock.SYNTH2
+
+
 def make(cell: Cell):
-    """(dataset, task). Every test path of the task needs lock.SYNTH2 (prereg/LOCK_synth2). required_lock makes
-    lock.test_table refuse any other lock, so prereg/LOCK_planted, which is valid, does not open this test split."""
+    """(dataset, task). Every test path of the task needs required_lock(cell); the attribute makes lock.test_table
+    refuse any other lock, also a valid one."""
     from . import lock
 
     ds = Synth2Dataset(cell)
     task = Synth2Task(ds)
-    task.required_lock = lock.SYNTH2
-    return ds, lock.guard_task(task, spec=lock.SYNTH2)
+    task.required_lock = required_lock(cell)
+    return ds, lock.guard_task(task, spec=task.required_lock)
 
 
 def cell_from_name(name: str) -> Cell:
