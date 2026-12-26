@@ -1,6 +1,6 @@
 # Synth2b study (thin relations): pre-registration addendum, DRAFT
 
-Status: **DRAFT, not binding.** It becomes binding once the final text is committed as `prereg/addendum_synth2b.md` and its sha256 is written to `prereg/LOCK_synth2b` by the owner. Until then the test split of T3 and T3p stays closed in code (`synth2.required_lock`). Items marked **[SET]** are filled before the lock. Nothing marked [SET] may be filled after a test number exists.
+Status: **DRAFT, not binding.** It becomes binding once the final text is committed as `prereg/addendum_synth2b.md` and its sha256 is written to `prereg/LOCK_synth2b` by the owner. Until then the test split of T3 and T3p stays closed in code (`synth2.required_lock`). Every open item is filled before the lock; nothing may be changed after a test number exists.
 
 Drafted 2026-12-26 in SHARE4 (branch `synth2`), rewritten the same day after the gates. Written **after** the synth2 test numbers and after all synth2b gate numbers were seen (see §13). Every T-cell number so far is validation or signal-only.
 
@@ -14,7 +14,7 @@ Wording for any win, fixed now: "SHARE beat X in a regime built to contain the m
 
 ## 2. Code state and start rule
 
-- Code commit X (generator, gates, main runner, analysis, `DELTA`, the kept-cell list) is the commit named on the next line **[SET]**:
+- Code commit X (generator, gates, main runner, analysis, `DELTA`, the kept-cell list) is the commit named on the next line:
 
 Code commit: [SET]
 
@@ -53,7 +53,7 @@ Signal-only check (no model; validation day 800, generator seed 0): T3 oracle 0.
 
 **Fits.** kept cells (2: T3, T3p) x 10 arms x 10 x 2 = **400**. Fallback if time runs short: generator seeds 0 to 4 (200 fits), decided before the main run starts and never after a test number.
 
-**Models and settings:** as synth2 addendum §4 (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW lr 1e-3, weight decay 1e-4, clip 1.0, L1 loss, at most 50 epochs, patience 4, fresh process per fit, B = 10 bases for SHARE, RGCN and RGAT), with one change of implementation: **SHARE, RGCN and RGAT use edge-wise layers** (`src/spatial/synth2b_layers.py`) instead of the ported dense layers. The dense layer builds a [directed types, nodes, 64] tensor; on the GPU probe (2026-12-26, before any T-cell model number) it ran out of memory at 200 and 600 directed types (T2 training backward: one 6.22 GiB tensor on an 11.65 GiB card; T1 eval: 7.93 GiB). The edge-wise layers compute the same function from the bases per edge; a test shows outputs, gradients and attention weights equal to the dense layers within 1e-5 (float32) on small graphs. They differ from the dense layers by float rounding only. R0, C1 and N (synth2) used the dense layers; the R = 30 reference compares the same function under two implementations. Every synth2b gate fit used the edge-wise layers. GAT and GraphSAGE use one relation and are unchanged. **Parameter counts are not matched (they differ by design).** Measured at R = 100 and R = 300: SHARE 95,969 and 103,969, RGAT 146,913 and 257,313. At R = 60 the counts are **[SET: read from the T3 gate records; if linear in R, expected SHARE 94,369 and RGAT 124,833]**; RGCN, GAT, GraphSAGE **[SET]**. They are reported in the results.
+**Models and settings:** as synth2 addendum §4 (hidden 64, depth 2, fanouts [10, 10], batch 512, AdamW lr 1e-3, weight decay 1e-4, clip 1.0, L1 loss, at most 50 epochs, patience 4, fresh process per fit, B = 10 bases for SHARE, RGCN and RGAT), with one change of implementation: **SHARE, RGCN and RGAT use edge-wise layers** (`src/spatial/synth2b_layers.py`) instead of the ported dense layers. The dense layer builds a [directed types, nodes, 64] tensor; on the GPU probe (2026-12-26, before any T-cell model number) it ran out of memory at 200 and 600 directed types (T2 training backward: one 6.22 GiB tensor on an 11.65 GiB card; T1 eval: 7.93 GiB). The edge-wise layers compute the same function from the bases per edge; a test shows outputs, gradients and attention weights equal to the dense layers within 1e-5 (float32) on small graphs. They differ from the dense layers by float rounding only. R0, C1 and N (synth2) used the dense layers; the R = 30 reference compares the same function under two implementations. Every synth2b gate fit used the edge-wise layers. GAT and GraphSAGE use one relation and are unchanged. **Parameter counts are not matched (they differ by design).** Measured at R = 100 and R = 300: SHARE 95,969 and 103,969, RGAT 146,913 and 257,313. At R = 60 the counts are SHARE 94,369 and RGAT 124,833 (measured in the `timing` plan, 2026-12-26), RGCN 94,113, GAT 18,241, GraphSAGE 17,985. They are reported in the results.
 
 **Device.** One GPU (`--device cuda`, `torch.cuda.set_per_process_memory_fraction(0.75)` is the first CUDA call in every process); LightGBM on the CPU. GPU runs are not bit-reproducible.
 
@@ -110,9 +110,9 @@ They were written **after** the synth2 test numbers and after the gate numbers a
 
 GAT and GraphSAGE against every other arm; the mechanism figures from saved arrays (attention per relation, SHARE basis coefficients; read-only); the Holm-across-cells column; validation numbers, seconds per fit, peak memory, parameter counts; the reference table; the T3 against T3p contrast; the learnability curve of SHARE's gate G5 against R (0.598 at R = 60, 0.482 at 100, 0.227 at 300; two model seeds each).
 
-## 10. Time budget (ESTIMATE, [SET] from the timing plan)
+## 10. Time budget (ESTIMATE from the timing plan)
 
-Rough estimate from gate-fit seconds (SHARE real about 45 s, no edges about 6 s, LightGBM snapshot 2 to 3 s per fit): about 2.5 to 3 hours for 400 fits on one GPU. **[SET: hours from the `timing` plan of `synth2b_main`, including one fit each of the mean-aggregate and rich-aggregate arms and the arms the gates did not run (RGCN, RGAT, GAT, GraphSAGE).]** The runner pauses at **[SET]** hours.
+Rough estimate from gate-fit seconds (SHARE real about 45 s, no edges about 6 s, LightGBM snapshot 2 to 3 s per fit): about 2.5 to 3 hours for 400 fits on one GPU. The `timing` plan of `synth2b_main` (2026-12-26; one fit each of the mean-aggregate and rich-aggregate arms on T3 and T3p, and RGCN, RGAT, GAT, GraphSAGE and SHARE on T3 for 3 epochs) projects **2.8 hours for the 400 fits**, and 4.1 hours if RGCN, RGAT, GAT and GraphSAGE all ran to the 50-epoch cap. Measured seconds per fit: LightGBM aggregates 25 to 29 (mean) and 56 to 64 (rich), RGCN, GAT and GraphSAGE about 15 to 16, RGAT 24, SHARE 32 to 51 (gate records); the epoch counts for the projection come from synth2. `TYPICAL_HOURS` is 3.0, and **the runner pauses at 6.0 hours** (twice that). A pause is a stop for the owner to look, not a failure.
 
 ## 11. Stop rules
 
@@ -125,7 +125,7 @@ Null and negative results are reported in full: numbers and intervals, no claim 
 ## 13. Disclosure
 
 - **Added after seeing the synth2 test results.** The thin-relation cells were chosen after the synth2 test numbers were known, in particular SHARE equivalent to RGAT in R0 and C1. This is a post-hoc extension, motivated by those numbers. It is not a pre-registered part of synth2.
-- **Cells were added after earlier ones failed.** T1 (R = 100) and T2 (R = 300) were chosen on 2026-12-26 before any model number and failed the gates. T3 (R = 60) was then added as a milder thinness. V1 and T3p were declared while the T3 gate batch was running. **[SET: state whether the owner had seen any T3 validation number (`val=` lines or the gate table) before the V1 and T3p prompt was sent.]** A reader should discount the kept cells accordingly: three noisy thin cells were tried and one passed.
+- **Cells were added after earlier ones failed.** T1 (R = 100) and T2 (R = 300) were chosen on 2026-12-26 before any model number and failed the gates. T3 (R = 60) was then added as a milder thinness. V1 and T3p were declared while the T3 gate batch was running. The owner is unsure whether he had seen any T3 validation number (the `val=` lines or the gate table) before the V1 and T3p prompt was sent (about 16:07); this is stated as unsure, not as no. A reader should discount the kept cells accordingly: three noisy thin cells were tried and one passed.
 - R = 60 was not tuned and no other R was tried after it. No constant, ratio or scale was changed to make a cell pass; V1 was dropped on its own signal-only numbers.
 - `synth2.py` changed after `0c7dc8f` (§2). Expected cell lists and values in `tests/test_synth2.py`, `tests/test_synth2_runner.py` and the synth2b tests were extended; no assertion about R0, C1 or N was loosened.
 - The gates fitted SHARE and LightGBM only; the hypotheses were written after the gate numbers.
@@ -136,7 +136,7 @@ Null and negative results are reported in full: numbers and intervals, no claim 
 
 ## 14. Before locking (owner)
 
-1. Fill every [SET]: the code commit line, parameter counts at R = 60, the time budget and pause hours (from the `timing` plan), the disclosure sentence on what was seen.
+1. Fill the code commit line with commit X (the last commit that touches anything outside `prereg/`). Every other open item is already filled.
 2. The locked main runner and analysis for synth2b (`synth2b_main.py`, `synth2b_analysis.py`) exist, with `DELTA` = {T3 0.0269, T3p 0.0261} and the kept-cell list, and use the same edge-wise hook as the gate runner for SHARE, RGCN and RGAT; they are committed together; that commit is X.
 3. Copy the final text to `prereg/addendum_synth2b.md`, commit it, then write `prereg/LOCK_synth2b` with the sha256 of the committed file. Both are the owner's.
 4. Bring the commits to the GPU machine (git bundle) and start the main run only from a clean clone, with no other job on the GPU.
