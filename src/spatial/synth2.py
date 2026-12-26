@@ -270,6 +270,8 @@ def required_lock(cell: Cell):
     synth2b's cells (T1, T2, T3, V1, T3p) its own (prereg/LOCK_synth2b, the owner's to write)."""
     from . import lock
 
+    if cell.id == "T3" and cell.gen_seed >= 10:  # fresh seeds of synth2c
+        return lock.LockSpec("prereg/addendum_synth2c.md", "prereg/LOCK_synth2c")
     if cell.id in SYNTH2B_CELLS:
         return lock.LockSpec("prereg/addendum_synth2b.md", "prereg/LOCK_synth2b")
     return lock.SYNTH2
