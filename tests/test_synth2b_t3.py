@@ -85,7 +85,7 @@ def test_gates_t3_is_8_fits_and_the_other_plans_did_not_move():
     assert {f[1:3] for f in fits} == GATE_ARMS and {f[3] for f in fits} == {0, 1} and all(f[4] is True for f in fits)
     assert not {f[1] for f in fits} & {"rgcn", "rgat", "gat", "sage"}
     assert {f[0] for f in B.plan("gates")} == {"T1_g0", "T2_g0"} and len(B.plan("gates")) == 16
-    assert {f[0].split("_")[0] for f in B.plan("full")} == {"T1", "T2"} and len(B.plan("full")) == 400
+    assert {f[0].split("_")[0] for f in B.plan("full")} == {"T3", "T3p"} and len(B.plan("full")) == 400
     assert probe.GATE_CELLS == ("T1_g0", "T2_g0")
 
 

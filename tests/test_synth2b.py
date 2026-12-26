@@ -143,8 +143,8 @@ def test_only_synth2bs_own_lock_opens_a_t_cell(cell_id, monkeypatch):
 def test_full_plan_is_400_fits_and_only_listed(capsys):
     fits = B.plan("full")
     assert len(fits) == len({P.key(*f) for f in fits}) == 400 and B.FULL_ARMS == P.FULL_ARMS and len(B.FULL_ARMS) == 10
-    assert Counter(f[0] for f in fits) == {f"{c}_g{g}": 20 for c in ("T1", "T2") for g in range(10)}
-    assert B.CELLS == tuple(c for c in synth2.SYNTH2B_CELLS if c != "V1") and B.DELTA == {}
+    assert Counter(f[0] for f in fits) == {f"{c}_g{g}": 20 for c in ("T3", "T3p") for g in range(10)}
+    assert B.CELLS == tuple(c for c in synth2.SYNTH2B_CELLS if c != "V1") and B.DELTA == {"T3": 0.0269, "T3p": 0.0261}
     assert B.main(["batch", "--plan", "full", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "2 cells x 10 arms x 10 generator seeds x 2 model seeds = 400 fits" in out and "hours = sum over cells" in out
